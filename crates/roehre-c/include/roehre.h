@@ -40,7 +40,7 @@ void roehre_text_freigeben(char *text);
  * Alle Optionen als JSON, damit ein eigenes Menü sie anzeigen kann. Nicht freigeben.
  *
  * {
- *   "version": "0.1.0", "einstellungsversion": 1,
+ *   "version": "0.1.0", "einstellungsversion": 2,
  *   "gruppen":  [ { "schluessel": "raum", "name": { "de": "3D-Raum", "en": "3D room" } }, ... ],
  *   "optionen": [ {
  *       "schluessel": "raum.naehe", "gruppe": "raum",

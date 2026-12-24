@@ -322,7 +322,7 @@ fn zimmer(n: &mut Netz) {
 /// Gliederheizkörper aus Gusseisen unter dem Fenster: Glieder aus je zwei Säulen, oben und
 /// unten durch Naben verbunden (die Stöße zeigen sich als Kerben), zwei Standfüße,
 /// Thermostatventil mit geripptem Kopf rechts oben, Vor- und Rücklauf aus dem Boden.
-fn heizkoerper(n: &mut Netz, fx0: f32, fx1: f32, hinten: f32) {
+pub(crate) fn heizkoerper(n: &mut Netz, fx0: f32, fx1: f32, hinten: f32) {
     let glieder = 15;
     let teilung = 0.052;
     let x0 = (fx0 + fx1) / 2.0 - (glieder - 1) as f32 * teilung / 2.0;
@@ -366,7 +366,7 @@ fn heizkoerper(n: &mut Netz, fx0: f32, fx1: f32, hinten: f32) {
 
 /// Goldrahmen mit geschwungenem Profil (Kehle, Wulst, Perlstab), auf Gehrung; innen ein
 /// Passepartout und das Wandbild (zur Laufzeit austauschbar, `Raum::wandbild_setzen`).
-fn bilderrahmen(n: &mut Netz, mitte: V3, aussen: [f32; 2], b: f32) {
+pub(crate) fn bilderrahmen(n: &mut Netz, mitte: V3, aussen: [f32; 2], b: f32) {
     let pi = std::f32::consts::PI;
     // Profiltiefe über die Breite (0 außen an der Wand, 1 innen am Passepartout)
     let tiefe = move |q: f32| -> f32 {
@@ -408,7 +408,7 @@ fn bilderrahmen(n: &mut Netz, mitte: V3, aussen: [f32; 2], b: f32) {
 /// Tisch aus massiver Eiche: Platte mit gerundeter Oberkante und abgesetzter Unterkante
 /// (Stufenprofil), an den Enden Kopfleisten mit quer laufender Faser, Zarge, gedrechselte
 /// Beine mit Wulst.
-fn tisch(n: &mut Netz, platz: f32) {
+pub(crate) fn tisch(n: &mut Netz, platz: f32) {
     let (z0, uvm) = (-0.05f32, 1.1);
     let dicke = 0.016;
     // Mittelteil der Platte (Faser entlang der Tischlänge)
@@ -489,7 +489,7 @@ fn rund_ring(n: &mut Netz, mitte: [f32; 2], aussen: ([f32; 2], f32, f32), innen:
 /// gerundeten Ecken, rechts eine eigene Bediensäule (Netz/Lautstärke, Feinregler hinter
 /// einer schwarzen Leiste, VHF- und UHF-Wähler, Lautsprecherlamellen), darunter ein
 /// zurückgesetzter Sockel. Ohne Marke.
-fn fernseher(n: &mut Netz, format: f32) {
+pub(crate) fn fernseher(n: &mut Netz, format: f32) {
     let y0 = TISCH_HOEHE + 0.035;           // Unterkante Gehäuse (auf dem Sockel)
     let mitte = [0.0, y0 + 0.245, 0.0];
     // Breite des Geräts folgt dem Bildformat (4:3: 0,34), Höhe und Tiefe bleiben
@@ -530,8 +530,9 @@ fn fernseher(n: &mut Netz, format: f32) {
     let bm = [bx, by];
     let saeule_x0 = bx + blende_halb[0] + 0.003;
     // Schattenfugen: dunkler Grund hinter den Fugen, ragt in den Mantel; um die Bildblende
-    // als Ring (die Öffnung bleibt frei), hinter der Säule als Platte
-    rund_ring(n, bm, ([blende_halb[0] + 0.008, blende_halb[1] + 0.008], 0.0, fz + 0.006), ([blende_halb[0] - 0.02, blende_halb[1] - 0.02], 0.0, fz + 0.006), Gummi, 4.0);
+    // als Ring (die Öffnung bleibt frei), hinter der Säule als Platte. Der Ring endet unter der
+    // flachen Blende (12 mm breit): weiter innen stieße er durch die Schräge des Tunnels
+    rund_ring(n, bm, ([blende_halb[0] + 0.008, blende_halb[1] + 0.008], 0.0, fz + 0.006), ([blende_halb[0] - 0.009, blende_halb[1] - 0.009], 0.0, fz + 0.006), Gummi, 4.0);
     n.quader(&Trafo::bei([(saeule_x0 - 0.006 + ix1 + ein) / 2.0, mitte[1], fz + 0.012]), [(ix1 + ein - saeule_x0 + 0.006) / 2.0, hh - w + ein, 0.004], 0.0, Gummi, 4.0);
     rund_ring(n, bm, (blende_halb, 0.008, fz), ([blende_halb[0] - 0.012, blende_halb[1] - 0.012], 0.03, fz), Blende, 6.0);
     // abgeschrägte Kante zwischen flacher Blende und Tunnel
@@ -636,7 +637,7 @@ fn bediensaeule(n: &mut Netz, x0: f32, x1: f32, y0: f32, y1: f32, fz: f32) {
 
 /// Videorekorder der 80er links neben dem Fernseher (ohne Marke): flaches schwarzes Gehäuse,
 /// die Front mit Kassettenklappe, Leuchtanzeige („12:00“), Tasten und Netzschalter als Textur.
-fn videorekorder(n: &mut Netz, platz: f32) {
+pub(crate) fn videorekorder(n: &mut Netz, platz: f32) {
     let (halb, fuss) = ([0.212f32, 0.044, 0.16], 0.006);
     let m = [-0.555 - platz, TISCH_HOEHE + fuss + halb[1], -0.06];
     n.quader(&Trafo::bei(m), halb, 0.004, KunststoffSchwarz, 6.0);
@@ -653,13 +654,13 @@ fn videorekorder(n: &mut Netz, platz: f32) {
 }
 
 /// Eine Videohülle liegend: Rücken (Atlaszeile `zeile`) zur Kamera.
-fn videohuelle(n: &mut Netz, t: &Trafo, zeile: u32) {
+pub(crate) fn videohuelle(n: &mut Netz, t: &Trafo, zeile: u32) {
     let halb = [0.095f32, 0.0135, 0.0525];
     n.quader(t, halb, 0.002, KunststoffSchwarz, 8.0);
     n.flaeche(&t.nach(&Trafo::bei([0.0, 0.0, -halb[2] - 0.0004])), [halb[0] - 0.001, halb[1] - 0.0008], Kassette, [0.0, zeile as f32 / 8.0, 1.0, 1.0 / 8.0]);
 }
 
-fn kleinkram(n: &mut Netz, platz: f32, konsole: Konsole) {
+pub(crate) fn kleinkram(n: &mut Netz, platz: f32, konsole: Konsole) {
     // Videokassetten in Hüllen, gestapelt, leicht verdreht; die Rücken zeigen zur Kamera.
     // Rechts hinten drei, links vorn in der Tischecke vier (oben die selbst bespielte); die
     // Anzeige des Videorekorders bleibt frei.
@@ -720,7 +721,7 @@ fn n64_front(x: f32) -> f32 {
 /// Der Controller mit seinen drei Griffen: zwei runde Schalen (links das Steuerkreuz, rechts
 /// A, B und die vier C-Knöpfe), dazwischen der Steg mit dem roten Start-Knopf, von den Schalen
 /// laufen die äußeren Griffe leicht nach außen, vom Steg der längere Mittelgriff mit dem Stick.
-fn konsole_n64(n: &mut Netz, platz: f32) {
+pub(crate) fn konsole_n64(n: &mut Netz, platz: f32) {
     use std::f32::consts::FRAC_PI_2;
     let k = Trafo::bei([0.47 + platz, TISCH_HOEHE, -0.300]).nach(&Trafo::dreh_y(-0.16));
     // ---- Gehäuse: Umriss mit gebogener Front, hinten gerade mit runden Ecken ----
@@ -917,7 +918,7 @@ fn fernbedienung(n: &mut Netz, konsole: Konsole) {
 /// Gummibaum (Ficus elastica): drei Triebe verschiedener Höhe aus einem Topf, große ovale
 /// Blätter an kurzen Stielen, längs der Mittelrippe gefaltet und nach außen überhängend; an
 /// jeder Triebspitze die rote Hülle des nächsten Blatts.
-fn gummibaum(n: &mut Netz) {
+pub(crate) fn gummibaum(n: &mut Netz) {
     let topf = PFLANZE;
     n.drehkoerper(&Trafo::bei(topf), &[(0.0, 0.0), (0.12, 0.0), (0.15, 0.02), (0.18, 0.30), (0.195, 0.31), (0.195, 0.34), (0.17, 0.34), (0.16, 0.31)], 28, Terrakotta, 3.0);
     n.drehkoerper(&Trafo::bei([topf[0], 0.30, topf[2]]), &[(0.16, 0.0), (0.0, 0.012)], 20, Erde, 2.0);
@@ -1007,7 +1008,7 @@ fn ficusblatt(n: &mut Netz, ansatz: V3, winkel: f32, laenge: f32, breite: f32, n
 }
 
 /// Steckdose an der Rückwand, Strom- und Antennenkabel vom Fernseher dorthin.
-fn kabel(n: &mut Netz) {
+pub(crate) fn kabel(n: &mut Netz) {
     let dose = [0.35, 0.32, 1.035];
     n.quader(&Trafo::bei(dose), [0.04, 0.04, 0.012], 0.01, Lack, 6.0);
     for dx in [-0.012f32, 0.012] {
@@ -1043,7 +1044,7 @@ fn kabel(n: &mut Netz) {
     n.rohr(&punkte, 0.0045, 6, KunststoffGrau);
 }
 
-fn stehlampe(n: &mut Netz) {
+pub(crate) fn stehlampe(n: &mut Netz) {
     let fuss = [LAMPE[0], 0.0, LAMPE[2]];
     n.drehkoerper(&Trafo::bei(fuss), &[(0.0, 0.0), (0.16, 0.0), (0.15, 0.015), (0.03, 0.03), (0.0, 0.032)], 24, Chrom, 2.0);
     n.zylinder(&Trafo::bei(fuss), 0.012, LAMPE[1] - 0.05, 10, Chrom);
@@ -1054,7 +1055,7 @@ fn stehlampe(n: &mut Netz) {
 
 /// Bücherregal an der linken Wand: Seiten, Rückwand, fünf Böden, Bücher als Textur auf
 /// schmalen Blöcken (Buchrücken zeigen in den Raum), dazu ein paar liegende Stapel.
-fn regal(n: &mut Netz) {
+pub(crate) fn regal(n: &mut Netz) {
     let (x, z0, z1, hoehe, tiefe) = (-2.4, -1.35, -0.35, 1.9, 0.3);
     let zm = (z0 + z1) / 2.0;
     let xm = x + tiefe / 2.0;

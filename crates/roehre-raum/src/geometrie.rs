@@ -86,12 +86,12 @@ pub struct Netz {
 }
 
 impl Netz {
-    fn ecke(&mut self, t: &Trafo, p: V3, n: V3, uv: [f32; 2], m: Material, wind: f32) -> u32 {
+    pub(crate) fn ecke(&mut self, t: &Trafo, p: V3, n: V3, uv: [f32; 2], m: Material, wind: f32) -> u32 {
         self.ecken.push(Ecke { lage: t.punkt(p), normale: t.normale(n), uv, material: m as u32, wind });
         (self.ecken.len() - 1) as u32
     }
 
-    fn dreieck(&mut self, a: u32, b: u32, c: u32) {
+    pub(crate) fn dreieck(&mut self, a: u32, b: u32, c: u32) {
         self.indizes.extend_from_slice(&[a, b, c]);
     }
 
@@ -338,6 +338,61 @@ impl Netz {
         }
     }
 
+    /// Teilt Dreiecke, bis keine Kante länger ist als `grenze(Mitte der Kante)`. Nachbarn teilen
+    /// dieselbe Kante gleich (es zählt nur die Kante selbst), es entstehen keine Risse. Damit
+    /// trägt eine Wand genug Ecken für das vorberechnete Licht (Szene `herbst`).
+    pub fn verfeinern(&mut self, grenze: impl Fn(V3) -> f32, ohne: impl Fn(u32) -> bool) {
+        use std::collections::HashMap;
+        for _ in 0..9 {
+            let mut mitten: HashMap<(u32, u32), Option<u32>> = HashMap::new();
+            let mut neu: Vec<u32> = Vec::with_capacity(self.indizes.len() * 2);
+            let alt = std::mem::take(&mut self.indizes);
+            let mut geteilt = false;
+            for d in alt.chunks(3) {
+                let (a, b, c) = (d[0], d[1], d[2]);
+                if ohne(self.ecken[a as usize].material) {
+                    neu.extend_from_slice(d);
+                    continue;
+                }
+                let mut m = [None; 3];
+                for (k, (p, q)) in [(a, b), (b, c), (c, a)].into_iter().enumerate() {
+                    let schluessel = (p.min(q), p.max(q));
+                    m[k] = *mitten.entry(schluessel).or_insert_with(|| {
+                        let (ep, eq) = (self.ecken[p as usize], self.ecken[q as usize]);
+                        let halb = mul(add(ep.lage, eq.lage), 0.5);
+                        let kante = sub(eq.lage, ep.lage);
+                        if dot(kante, kante) <= grenze(halb).powi(2) {
+                            return None;
+                        }
+                        self.ecken.push(Ecke {
+                            lage: halb,
+                            normale: norm(add(ep.normale, eq.normale)),
+                            uv: [(ep.uv[0] + eq.uv[0]) * 0.5, (ep.uv[1] + eq.uv[1]) * 0.5],
+                            material: ep.material,
+                            wind: (ep.wind + eq.wind) * 0.5,
+                        });
+                        Some((self.ecken.len() - 1) as u32)
+                    });
+                }
+                geteilt |= m.iter().any(Option::is_some);
+                match m {
+                    [None, None, None] => neu.extend_from_slice(d),
+                    [Some(x), None, None] => neu.extend_from_slice(&[a, x, c, x, b, c]),
+                    [None, Some(x), None] => neu.extend_from_slice(&[b, x, a, x, c, a]),
+                    [None, None, Some(x)] => neu.extend_from_slice(&[c, x, b, x, a, b]),
+                    [Some(x), Some(y), None] => neu.extend_from_slice(&[x, b, y, a, x, y, a, y, c]),
+                    [None, Some(x), Some(y)] => neu.extend_from_slice(&[x, c, y, b, x, y, b, y, a]),
+                    [Some(y), None, Some(x)] => neu.extend_from_slice(&[x, a, y, c, x, y, c, y, b]),
+                    [Some(x), Some(y), Some(z)] => neu.extend_from_slice(&[a, x, z, x, b, y, z, y, c, x, y, z]),
+                }
+            }
+            self.indizes = neu;
+            if !geteilt {
+                break;
+            }
+        }
+    }
+
     /// Bildröhre: Kugelkappe der Breite × Höhe, Scheitel `woelbung` vor der Ebene z = 0
     /// (zur Kamera, −z). uv (0,0) oben links.
     pub fn bildroehre(&mut self, t: &Trafo, halb: [f32; 2], woelbung: f32) {
@@ -349,6 +404,31 @@ impl Netz {
             let n = norm(sub([x, y, z], mitte));
             ([x, y, z], n, [s, q])
         });
+    }
+}
+
+#[cfg(test)]
+mod pruefe_verfeinern {
+    use super::*;
+
+    #[test]
+    fn flaeche_bleibt_gleich_und_kanten_werden_kurz() {
+        let mut n = Netz::default();
+        n.flaeche(&Trafo::EINS, [2.0, 1.0], Material::Tapete, [0.0, 0.0, 1.0, 1.0]);
+        n.verfeinern(|p| 0.1 + 0.2 * p[0].abs(), |_| false);
+        let mut summe = 0.0;
+        for d in n.indizes.chunks(3) {
+            let [a, b, c] = [d[0], d[1], d[2]].map(|i| n.ecken[i as usize].lage);
+            let k = cross(sub(b, a), sub(c, a));
+            assert!(k[2] < 0.0, "Umlaufsinn erhalten");
+            summe += dot(k, k).sqrt() / 2.0;
+            for (p, q) in [(a, b), (b, c), (c, a)] {
+                let e = sub(q, p);
+                let m = mul(add(p, q), 0.5);
+                assert!(dot(e, e).sqrt() <= 0.1 + 0.2 * m[0].abs() + 1e-5);
+            }
+        }
+        assert!((summe - 8.0).abs() < 1e-3, "Fläche {summe}");
     }
 }
 

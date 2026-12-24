@@ -17,6 +17,7 @@ mod gpu;
 mod leistung;
 mod moire;
 mod szene3d;
+mod stimmungen;
 mod wgsl;
 mod wgsl_erzeugen;
 mod wgsl_kette;
@@ -78,6 +79,16 @@ fn main() {
             args.iter().any(|x| x == "--nur-unschaerfe"),
             opt("--zeit").and_then(|z| z.parse().ok()),
         ),
+        "szene" => stimmungen::fotografieren(
+            &opt("-v").unwrap_or("scart-rgb".into()),
+            &opt("-b").unwrap_or("pixelszene".into()),
+            groesse(&opt("-g").unwrap_or("1920x1080".into())),
+            Path::new(&opt("-o").unwrap_or("szene".into())),
+            &opt("-s").unwrap_or_default(),
+            &opt("--nur").unwrap_or_default(),
+            opt("--zeit").and_then(|z| z.parse().ok()),
+            args.iter().any(|x| x == "--sofort"),
+        ),
         "bewegung" => bewegung_messen(
             opt("-n").and_then(|n| n.parse().ok()).unwrap_or(4.0),
             Path::new(&opt("-o").unwrap_or("bewegung.png".into())),
@@ -88,6 +99,7 @@ fn main() {
             Path::new(&opt("-o").unwrap_or("leistung.md".into())),
             opt("-n").and_then(|n| n.parse().ok()).unwrap_or(120),
             args.iter().any(|a| a == "--nur-1080p"),
+            args.iter().any(|a| a == "--nur-raum"),
         ),
         "pruefe" => pruefe(args.iter().any(|a| a == "--neu")),
         "wgsl" => wgsl::pruefen(&shader_ordner()),
@@ -103,11 +115,12 @@ fn main() {
         _ => {
             eprintln!(
                 "roehre-pruefstand <befehl>\n\n\
-                 leistung [-o leistung.md] [-n 120] [--nur-1080p]   Leistung messen (Filter, 3D-Raum, Kosten je Regler)\n\
+                 leistung [-o leistung.md] [-n 120] [--nur-1080p] [--nur-raum]  Leistung messen (Filter, 3D-Raum, Kosten je Regler)\n\
                  pruefe [--neu]                                    Referenzbilder, Moiré, Helligkeit, Strahl\n\
                  wgsl                                              versionsfreie Stufen (roehre-wgsl) gegen librashader und CPU\n\
                  wgsl-leistung [-o wgsl-leistung.md] [-n 60]       Zeit je Bild jeder versionsfreien Kette (1080p, 4K)\n\
                  foto, bogen, raum, formate, kamera, testbilder   Fotos\n\
+                 szene [-o ordner] [-s raum.wind=1,…] [--nur nacht] Raumszene in allen Stimmungen\n\
                  moire, helligkeit, hdr, bewegung, umschalten      Einzelmessungen"
             );
             Ok(())
@@ -1089,7 +1102,7 @@ fn raum_fotos(v: &str, g: (u32, u32), ordner: &Path, wandbild: Option<std::path:
     )?;
     let flaeche = roehre_wgpu::FlaechenZiel::neu(&gpu.device, 1440, 1080);
     let t = Instant::now();
-    let mut raum = Raum::neu(&gpu.device, &gpu.queue, &shader_ordner(), gpu::ZIELFORMAT)?;
+    let mut raum = Raum::neu_szene(&gpu.device, &gpu.queue, &shader_ordner(), gpu::ZIELFORMAT, 4.0 / 3.0, roehre_raum::Konsole::Keine, roehre_raum::Szenenart::Klassisch)?;
     eprintln!(
         "Raum aufgebaut: {} Dreiecke, {:.1} s",
         raum.dreiecke(),

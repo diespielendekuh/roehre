@@ -1,7 +1,7 @@
 # Voreinstellung „Fernseher RGB (nur MIT)“
 # Wie „Fernseher mit Scart (RGB)“, aber mit der MIT-Kette crt-beans: für Spiele, die keine
 # GPL-Shader ausliefern dürfen. Flaches Glas, Streifenmaske (mehr kann crt-beans nicht).
-version = 1
+version = 2
 
 [meta]
 name = "Fernseher RGB (nur MIT)"

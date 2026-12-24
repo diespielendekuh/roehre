@@ -2,7 +2,7 @@
 # Helligkeit und Farbe getrennt: kein Dot-Crawl und kein Regenbogen, aber die Farbe bleibt
 # schmalbandig und läuft an Kanten leicht aus. Streifenmaske wie bei einem
 # Trinitron-Fernseher, senkrecht flaches Glas.
-version = 1
+version = 2
 
 [meta]
 name = "Fernseher mit S-Video"

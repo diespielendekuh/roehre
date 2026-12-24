@@ -1,7 +1,7 @@
 # Voreinstellung „Fernseher mit Scart (RGB)“
 # Ein guter europäischer Fernseher der 90er am Scart-Eingang mit RGB:
 # klares Bild ohne Signalfehler, Schlitzmaske, leicht gewölbtes Glas.
-version = 1
+version = 2
 
 [meta]
 name = "Fernseher mit Scart (RGB)"

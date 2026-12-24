@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use roehre_raum::{Ansicht, Raum};
+use roehre_raum::{Ansicht, Konsole, Raum, Szenenart};
 use roehre_wgpu::{Ausgabe, Eingang, Einstellungen, FlaechenZiel, Roehre, Takt};
 
 /// Was gezeichnet wird.
@@ -41,11 +41,35 @@ fn bildformat(e: &Einstellungen, eingang: &Eingang, ziel: (u32, u32)) -> f32 {
     (f as f32).clamp(1.0, 2.4)
 }
 
+/// Was einen neuen Raum nötig macht: Bildformat (der Fernseher wird breiter), Konsole, Szene.
+#[derive(Clone, Copy, PartialEq)]
+struct Bauplan {
+    format: f32,
+    konsole: Konsole,
+    szene: Szenenart,
+}
+
+impl Bauplan {
+    fn passt(&self, r: &Raum) -> bool {
+        (r.bildformat() - self.format).abs() <= 0.004 && r.konsole() == self.konsole && r.szene() == self.szene
+    }
+
+    fn bauen(self, device: &wgpu::Device, queue: &wgpu::Queue, shader: &std::path::Path, ziel: wgpu::TextureFormat) -> Result<(Raum, FlaechenZiel), String> {
+        let raum = Raum::neu_szene(device, queue, shader, ziel, self.format, self.konsole, self.szene).map_err(|f| f.to_string())?;
+        let breite = ((FLAECHE_HOEHE as f32 * self.format / 2.0).round() as u32 * 2).max(2);
+        Ok((raum, FlaechenZiel::neu(device, breite, FLAECHE_HOEHE)))
+    }
+}
+
+type Baustelle = std::thread::JoinHandle<Result<(Raum, FlaechenZiel), String>>;
+
 pub(crate) struct Arbeitsplatz {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     roehre: Roehre,
     raum: Option<(Raum, FlaechenZiel)>,
+    /// Der nächste Raum entsteht nebenher; bis er steht, zeichnet der alte weiter
+    baustelle: Option<Baustelle>,
     format: wgpu::TextureFormat,
     shader: PathBuf,
     einstellungen: Einstellungen,
@@ -55,7 +79,7 @@ impl Arbeitsplatz {
     pub fn neu(device: wgpu::Device, queue: wgpu::Queue, shader: PathBuf, ausgabe: Ausgabe, e: Einstellungen) -> Result<Self, String> {
         let format = ausgabe.format;
         let roehre = Roehre::neu(&device, &queue, shader.clone(), e.clone(), ausgabe).map_err(|f| f.to_string())?;
-        Ok(Self { device, queue, roehre, raum: None, format, shader, einstellungen: e })
+        Ok(Self { device, queue, roehre, raum: None, baustelle: None, format, shader, einstellungen: e })
     }
 
     /// Neue Einstellungen. Muss die Shaderkette gewechselt werden, geschieht das im
@@ -87,15 +111,23 @@ impl Arbeitsplatz {
         match modus {
             Modus::Flach => self.roehre.zeichne_im_takt(enc, eingang_textur, eingang, ziel, groesse, takt).map(|_| ()).map_err(|f| f.to_string()),
             Modus::Raum => {
-                // Der Fernseher hat das Format des Bildes. Ändert es sich (anderes Seitenverhältnis
-                // im Spiel, andere Einstellung), wird der Raum neu gebaut (einige Zehntelsekunden).
-                let format = bildformat(&self.einstellungen, eingang, groesse);
-                let konsole = roehre_raum::Konsole::aus(self.einstellungen.auswahl("raum.konsole"));
-                if self.raum.as_ref().is_none_or(|(r, _)| (r.bildformat() - format).abs() > 0.004 || r.konsole() != konsole) {
-                    let raum = Raum::neu_mit(&self.device, &self.queue, &self.shader, self.format, format, konsole).map_err(|f| f.to_string())?;
-                    let breite = ((FLAECHE_HOEHE as f32 * format / 2.0).round() as u32 * 2).max(2);
-                    let flaeche = FlaechenZiel::neu(&self.device, breite, FLAECHE_HOEHE);
-                    self.raum = Some((raum, flaeche));
+                // Der Fernseher hat das Format des Bildes. Ändert es sich (oder Konsole oder Szene),
+                // wird ein neuer Raum gebaut: der erste sofort, jeder weitere nebenher, damit das
+                // Spiel beim Umstellen im Menü nicht stockt (ein Raum braucht 0,7 s).
+                let plan = Bauplan {
+                    format: bildformat(&self.einstellungen, eingang, groesse),
+                    konsole: Konsole::aus(self.einstellungen.auswahl("raum.konsole")),
+                    szene: Szenenart::aus(self.einstellungen.auswahl("raum.szene")),
+                };
+                if self.raum.is_none() {
+                    self.raum = Some(plan.bauen(&self.device, &self.queue, &self.shader, self.format)?);
+                } else if self.baustelle.as_ref().is_some_and(|b| b.is_finished()) {
+                    let fertig = self.baustelle.take().expect("eben gesehen").join().map_err(|_| "Bau des Raums abgebrochen".to_string())?;
+                    self.raum = Some(fertig?);
+                }
+                if self.baustelle.is_none() && self.raum.as_ref().is_some_and(|(r, _)| !plan.passt(r)) {
+                    let (device, queue, shader, ziel) = (self.device.clone(), self.queue.clone(), self.shader.clone(), self.format);
+                    self.baustelle = std::thread::Builder::new().name("roehre: Raum".into()).spawn(move || plan.bauen(&device, &queue, &shader, ziel)).ok();
                 }
                 let (raum, flaeche) = self.raum.as_mut().expect("angelegt");
                 let werte = self.roehre.zeichne_flaeche(enc, eingang_textur, eingang, flaeche).map_err(|f| f.to_string())?;
@@ -103,6 +135,15 @@ impl Arbeitsplatz {
                 raum.zeichne(&self.device, &self.queue, enc, ziel, groesse, flaeche, &werte, &a);
                 Ok(())
             }
+        }
+    }
+}
+
+impl Drop for Arbeitsplatz {
+    fn drop(&mut self) {
+        // Das Gerät darf erst weg, wenn niemand mehr darauf baut
+        if let Some(b) = self.baustelle.take() {
+            let _ = b.join();
         }
     }
 }

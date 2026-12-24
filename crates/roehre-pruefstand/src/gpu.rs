@@ -13,7 +13,17 @@ pub const ZIELFORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 impl Gpu {
     pub fn neu() -> Self {
         pollster::block_on(async {
-            let instance = wgpu::Instance::default();
+            // ROEHRE_BACKEND=dx12 prüft den Weg der Spiele-Ports: Direct3D 12 mit dem alten
+            // Shader-Übersetzer FXC, der auf jedem Rechner vorhanden ist (wie roehre-c)
+            let instance = if std::env::var("ROEHRE_BACKEND").as_deref() == Ok("dx12") {
+                wgpu::Instance::new(wgpu::InstanceDescriptor {
+                    backends: wgpu::Backends::DX12,
+                    backend_options: wgpu::BackendOptions { dx12: wgpu::Dx12BackendOptions { shader_compiler: wgpu::Dx12Compiler::Fxc, ..Default::default() }, ..Default::default() },
+                    ..wgpu::InstanceDescriptor::new_without_display_handle()
+                })
+            } else {
+                wgpu::Instance::default()
+            };
             let adapter = instance
                 .request_adapter(&wgpu::RequestAdapterOptions::default())
                 .await

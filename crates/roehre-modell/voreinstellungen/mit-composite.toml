@@ -1,7 +1,7 @@
 # Voreinstellung „Wohnzimmer-Fernseher Composite (nur MIT)“
 # Composite über die MIT-Kette crt-beans: weiche Farbe durch beschnittene Bandbreite, aber
 # ohne Farbsäume und Regenbogen (die gibt es nur mit der GPL-Kette).
-version = 1
+version = 2
 
 [meta]
 name = "Wohnzimmer-Fernseher Composite (nur MIT)"

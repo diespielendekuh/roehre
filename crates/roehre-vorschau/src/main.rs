@@ -107,6 +107,23 @@ struct Vorschau {
     zeitmessung: (f64, u32),
 }
 
+fn raumwahl(e: &Einstellungen) -> (roehre_raum::Szenenart, roehre_raum::Konsole) {
+    (roehre_raum::Szenenart::aus(e.auswahl("raum.szene")), roehre_raum::Konsole::aus(e.auswahl("raum.konsole")))
+}
+
+fn raum_bauen(device: &wgpu::Device, queue: &wgpu::Queue, e: &Einstellungen) -> std::io::Result<roehre_raum::Raum> {
+    let (szene, konsole) = raumwahl(e);
+    let raum = roehre_raum::Raum::neu_szene(device, queue, &shader_ordner(), FORMAT, 4.0 / 3.0, konsole, szene)?;
+    // Eigenes Wandbild: Umgebungsvariable ROEHRE_WANDBILD oder lokal/wandbild.png (nicht im
+    // Repository, siehe .gitignore)
+    let wandbild = std::env::var_os("ROEHRE_WANDBILD").map(std::path::PathBuf::from).unwrap_or_else(|| "lokal/wandbild.png".into());
+    if let Ok(b) = image::open(&wandbild) {
+        let b = b.to_rgba8();
+        raum.wandbild_setzen(queue, b.as_raw(), b.width(), b.height());
+    }
+    Ok(raum)
+}
+
 impl Vorschau {
     fn neu(cc: &eframe::CreationContext, start_pfad: Option<PathBuf>) -> Result<Self, Box<dyn std::error::Error>> {
         let rs = cc.wgpu_render_state.as_ref().ok_or("eframe ohne wgpu")?;
@@ -115,14 +132,7 @@ impl Vorschau {
         let e_b = Einstellungen::voreinstellung("aus")?;
         let roehre_a = Roehre::neu(&device, &queue, shader_ordner(), e_a.clone(), FORMAT)?;
         let roehre_b = Roehre::neu(&device, &queue, shader_ordner(), e_b.clone(), FORMAT)?;
-        let raum = roehre_raum::Raum::neu(&device, &queue, &shader_ordner(), FORMAT)?;
-        // Eigenes Wandbild: Umgebungsvariable ROEHRE_WANDBILD oder lokal/wandbild.png (nicht im
-        // Repository, siehe .gitignore)
-        let wandbild = std::env::var_os("ROEHRE_WANDBILD").map(std::path::PathBuf::from).unwrap_or_else(|| "lokal/wandbild.png".into());
-        if let Ok(b) = image::open(&wandbild) {
-            let b = b.to_rgba8();
-            raum.wandbild_setzen(&queue, b.as_raw(), b.width(), b.height());
-        }
+        let raum = raum_bauen(&device, &queue, &e_a)?;
         let flaeche = FlaechenZiel::neu(&device, 1440, 1080);
         let mut v = Self {
             device,
@@ -271,8 +281,20 @@ impl Vorschau {
         Eingang { breite: self.bild.breite, hoehe: self.bild.hoehe, pixel_seitenverhaeltnis: self.bild.pixel_seitenverhaeltnis }
     }
 
+    /// Baut den Raum neu, wenn Szene oder Konsole umgestellt wurden.
+    fn raum_pruefen(&mut self) {
+        let (szene, konsole) = raumwahl(&self.e_a);
+        if self.ansicht == Ansicht::Raum && (self.raum.szene() != szene || self.raum.konsole() != konsole) {
+            match raum_bauen(&self.device, &self.queue, &self.e_a) {
+                Ok(r) => self.raum = r,
+                Err(e) => self.meldung = format!("Raum lässt sich nicht bauen: {e}"),
+            }
+        }
+    }
+
     /// Zeichnet A (und B beim Vergleich) bzw. den Raum in die Zieltexturen.
     fn zeichnen(&mut self, groesse: (u32, u32)) {
+        self.raum_pruefen();
         self.eingang_aktualisieren();
         Self::ziel_sichern(&mut self.ziel_a, &self.device, &self.renderer, groesse);
         let eingang = self.eingang_info();
@@ -308,6 +330,7 @@ impl Vorschau {
 
     /// Bildschirmfoto der Ansicht A in der gewählten Größe als PNG.
     fn foto(&mut self, fenster: (u32, u32)) {
+        self.raum_pruefen();
         let groesse = [fenster, (1920, 1080), (2560, 1440), (3840, 2160)][self.foto_groesse];
         let mut ziel = None;
         Self::ziel_sichern(&mut ziel, &self.device, &self.renderer, groesse);
