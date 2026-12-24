@@ -89,6 +89,7 @@ fn main() {
             &opt("--nur").unwrap_or_default(),
             opt("--zeit").and_then(|z| z.parse().ok()),
             args.iter().any(|x| x == "--sofort"),
+            args.iter().any(|x| x == "--stimmungen"),
         ),
         "bewegung" => bewegung_messen(
             opt("-n").and_then(|n| n.parse().ok()).unwrap_or(4.0),

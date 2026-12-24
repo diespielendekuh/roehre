@@ -397,6 +397,10 @@ struct Aus {
 const KERZENLICHT: vec3<f32> = vec3<f32>(1.0, 0.52, 0.19);
 // Wie stark das Bild leuchtet, gegen die Belichtung des dunklen Zimmers abgestimmt
 const BILD_KRAFT: f32 = 5.0;
+// Zurückgeworfenes Licht des Bildes, weit über dem gerechneten Wert: Ohne Lampe wäre das Zimmer
+// sonst schwarz (das Auge passt sich an, die Belichtung hier nicht). Neben Lampe oder Tag fällt
+// es kaum auf.
+const BILD_RUECK: f32 = 125.0;
 
 @fragment
 fn zimmer_farbe(e: Zwischen) -> Aus {
@@ -461,7 +465,7 @@ fn zimmer_farbe(e: Zwischen) -> Aus {
 
     // vorberechnetes Licht; bis es fertig ist (erste Sekunden) eine ruhige Näherung
     let bild_mittel = bildlicht(vec2<f32>(0.5), welt.bild_halb.z);
-    let rechnung = e.licht0.rgb * welt.lampe_farbe.rgb * 1.7 + e.licht1.rgb * welt.fenster.rgb + e.licht2.rgb * bild_mittel * BILD_KRAFT
+    let rechnung = e.licht0.rgb * welt.lampe_farbe.rgb * 1.7 + e.licht1.rgb * welt.fenster.rgb + e.licht2.rgb * bild_mittel * BILD_RUECK
         + KERZENLICHT * e.licht1.a * welt.kerze.w * 0.0085;
     let naeherung = welt.lampe_farbe.rgb * 0.022 + welt.fenster.rgb * (0.030 + 0.030 * max(n.z, 0.0));
     let offen = mix(1.0, e.licht0.a, welt.leben.z);

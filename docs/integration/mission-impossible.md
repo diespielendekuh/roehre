@@ -114,3 +114,8 @@ einhüllen kann. Das ist Arbeit im Code des Ports, nicht in RT64.
 Der Port ist GPL-3.0, guest-advanced (GPL-2.0-or-later) passt also. Sollte sich das ändern:
 Ordner `shader/fremd/gpl/` weglassen, roehre nimmt dann automatisch die MIT-Kette crt-beans
 (`THIRD_PARTY.md`, Abschnitt „Ausliefern ohne GPL-Shader“).
+
+## Offen seit 24.12.2026
+
+Neue Raumszene, Stimmungen und Regler übernehmen: Schritte in
+[README.md](README.md#umstellung-auf-den-stand-vom-24122026-szene-herbst).

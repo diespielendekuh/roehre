@@ -55,7 +55,7 @@ pub fn setze(e: &mut Einstellungen, liste: &str) -> Ergebnis {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn fotografieren(v: &str, bild: &str, g: (u32, u32), ordner: &Path, dazu: &str, nur: &str, zeit: Option<f32>, sofort: bool) -> Ergebnis {
+pub fn fotografieren(v: &str, bild: &str, g: (u32, u32), ordner: &Path, dazu: &str, nur: &str, zeit: Option<f32>, sofort: bool, alle_stimmungen: bool) -> Ergebnis {
     std::fs::create_dir_all(ordner)?;
     let gpu = Gpu::neu();
     eprintln!("{}", gpu.adapter_name);
@@ -80,6 +80,24 @@ pub fn fotografieren(v: &str, bild: &str, g: (u32, u32), ordner: &Path, dazu: &s
         gpu.queue.submit([enc.finish()]);
     }
     let werte = werte.expect("gezeichnet");
+    if alle_stimmungen {
+        for s in roehre_modell::raumstimmungen() {
+            for (art, naehe) in [("", 0.5), ("-weit", 0.1)] {
+                let mut e = basis.clone();
+                s.anwenden(&mut e);
+                e.setze("raum.naehe", roehre_modell::Wert::Zahl(naehe));
+                e.setze("raum.schwenk", roehre_modell::Wert::Auswahl("aus".into()));
+                setze(&mut e, dazu)?;
+                let a = Ansicht::aus_einstellungen(&e, zeit.unwrap_or(300.0), g.0 as f32 / g.1 as f32);
+                let ziel = gpu.ziel(g.0, g.1);
+                let mut enc = gpu.device.create_command_encoder(&Default::default());
+                raum.zeichne(&gpu.device, &gpu.queue, &mut enc, &ziel.create_view(&Default::default()), g, &flaeche, &werte, &a);
+                gpu.queue.submit([enc.finish()]);
+                gpu.lies(&ziel).save(ordner.join(format!("stimmung-{}{art}.png", s.schluessel)))?;
+            }
+        }
+        return Ok(());
+    }
     let auswahl: Vec<&str> = nur.split(',').filter(|s| !s.is_empty()).collect();
     for (name, optionen, z, lage) in FOTOS {
         if !auswahl.is_empty() && !auswahl.contains(name) {

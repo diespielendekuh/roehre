@@ -1,7 +1,41 @@
 # Logbuch: wer hat was an roehre geändert
 
 Neue Einträge **oben**. Je Eintrag: Datum, wer (Projekt bzw. KI), was, warum, was ungeprüft ist.
-
+
+## 2026-12-24 · Website (KI des Projekts) · Neue Raumszene »herbst«, Raumstimmungen, Filter geprüft
+- Wunsch des Anwenders: Die 3D-Szene soll „richtig geil“ aussehen, atmosphärisch und fast ein
+  bisschen melancholisch wie ein Gang durch den herbstlichen Wald, keine Gummibärchenwelt; mit
+  gutem Licht und leichter Bewegung (Bäume im Wind, Tag wird zu Nacht), ohne die Grafikkarte in
+  die Knie zu zwingen. Jeder soll einstellen können, wie stark der Fernseher leuchtet.
+- **Szene `herbst`** (`crates/roehre-raum/src/herbst/`): Zimmer, Fenster und Park neu, Licht im
+  Hintergrund vorberechnet (Lampe, Fenster, Fernseher und Kerze getrennt, damit alles regelbar
+  bleibt), Sonne mit Schatten und Lichtstrahlen, Regen an der Scheibe, Laub, Vorhang. Die
+  Tageszeit wandert in 25 Minuten vom Nachmittag zur Nacht, der erste Sonnenuntergang bleibt
+  regenfrei. Alte Szene als `klassisch`, bis auf einen schwarzen Rand am Bildtunnel (9 statt
+  20 mm, er stach durch) unverändert.
+- **Raumstimmungen**: sechs fertige Kombinationen statt elf einzelner Regler.
+- **Ohne Aussetzer:** Die feinen Texturen gingen auf einmal auf die Grafikkarte (gemessen 888 ms
+  Stillstand zwei Sekunden nach dem Start); jetzt eine Ebene je Bild, längstes Bild 7 ms. Aufbau
+  735 → 501 ms. Hintergrundfäden laufen nachrangig.
+- **Filter, vier Fehler:** (1) `svideo` und `breitbild-roehre` hatten einen Grünstich, weil die
+  Trinitron-Matrix von guest Weiß auf (247, 259, 238) legt. (2) Die Profilnamen im Shader sind
+  gegen seine Matrizen um eins verschoben („EBU“ war sRGB). (3) `pc-vga` zeigte bei 1080p große
+  Schlieren: Unsere Vorstufe verzichtete mangels Platz aufs Verdoppeln, guest verdoppelte dann
+  selbst, 2 px je Zeile. (4) Die MIT-Filter zeichneten reine Rot-Grün-Blau-Streifen; die
+  Maskenstärke wirkt jetzt. Bild: `docs/bilder/herbst/filter-vorher-nachher.png` (links vorher).
+- **Prüflauf** misst jetzt Schlieren in glatten Flächen (`schlieren`): Der Fehler in `pc-vga` war
+  sogar im Referenzbild und fiel den Zeilen- und Spaltenmitteln nicht auf. Referenzen von acht
+  Voreinstellungen neu, angesehen.
+- Geprüft: Tests, Prüflauf, WGSL-Vergleich; Vulkan gegen D3D12 (unter 0,1 % der Pixel weichen
+  sichtbar ab), Bildformate 4:3 bis 32:9, Regler an beiden Anschlägen, D3D12-Austausch mit
+  Szenen- und Konsolenwechsel im laufenden Betrieb.
+- Ungeprüft: im Spiel, auf schwächeren Grafikkarten, auf einem HDR-Bildschirm. Das erste
+  Einschalten des Raums hält das Spiel weiter etwa eine halbe Sekunde an.
+
+
+
+
+
 ## 2026-11-10 · Ghost Return (KI des Projekts) · 3D-Raum: Nintendo 64 und Controller neu modelliert
 - Rückmeldung des Anwenders zur ersten Fassung: „Konsole und vor allem Controller sehen überhaupt
   nicht original aus.“ Sie bestand aus Quadern mit runden Kanten; das trägt die Form nicht.

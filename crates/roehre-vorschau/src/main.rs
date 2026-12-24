@@ -523,6 +523,18 @@ impl eframe::App for Vorschau {
                 ui.checkbox(&mut self.schwenk_test, "Bewegungstest: Schwenk (2 px je Bild)");
                 ui.separator();
 
+                if self.ansicht == Ansicht::Raum {
+                    let jetzt = roehre_modell::raumstimmungen().iter().find(|s| s.passt(&self.e_a));
+                    egui::ComboBox::new("stimmung", "Stimmung").selected_text(jetzt.map_or("eigene", |s| s.name.de)).show_ui(ui, |ui| {
+                        for s in roehre_modell::raumstimmungen() {
+                            if ui.selectable_label(jetzt.is_some_and(|j| j.schluessel == s.schluessel), s.name.de).on_hover_text(s.beschreibung.de).clicked() {
+                                s.anwenden(&mut self.e_a);
+                            }
+                        }
+                    });
+                    ui.separator();
+                }
+
                 ui.label("A");
                 if voreinstellung_ui(ui, "a", &mut self.vorein_a) {
                     if let Ok(mut e) = Einstellungen::voreinstellung(&self.vorein_a) {

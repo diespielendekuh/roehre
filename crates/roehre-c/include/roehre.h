@@ -52,8 +52,14 @@ void roehre_text_freigeben(char *text);
  *            | "schalter", "standard"
  *            | "auswahl",  "standard", "werte": [ {"schluessel","name"} ]
  *   }, ... ],
- *   "voreinstellungen": [ { "schluessel": "scart-rgb", "name": {"de","en"}, "beschreibung": {"de","en"}, "lizenz": "gpl" | "permissiv" } ]
+ *   "voreinstellungen": [ { "schluessel": "scart-rgb", "name": {"de","en"}, "beschreibung": {"de","en"}, "lizenz": "gpl" | "permissiv" } ],
+ *   "raumstimmungen": [ { "schluessel": "regenabend", "name": {"de","en"}, "beschreibung": {"de","en"},
+ *                         "werte": { "raum.wetter": "regen", "raum.wind": 0.75, "raum.kerze": true, ... } } ]
  * }
+ *
+ * "raumstimmungen": fertige Stimmungen des 3D-Raums für eine einfache Auswahl im Menü. Beim
+ * Wählen jeden Eintrag aus "werte" mit roehre_einstellungen_setzen() übernehmen; alle Stimmungen
+ * setzen dieselben Optionen. Stimmt keine mit den aktuellen Werten überein, „eigene“ anzeigen.
  *
  * "festwerte" sind benannte Stufen einer stufenlosen Option (z. B. Nähe: weit/mittel/nah);
  * Stufe und Regler stellen dieselbe Option ein. "wirkt_wenn": die Option wirkt nur, wenn die
