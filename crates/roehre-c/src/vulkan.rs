@@ -314,7 +314,7 @@ pub unsafe extern "C" fn roehre_vulkan_erstellen(p: *const RoehreAustauschParame
             *s = unsafe { geraet.create_semaphore(&vk::SemaphoreCreateInfo::default().push_next(&mut export), None) }.map_err(vk_fehler("Semaphore"))?;
         }
         let teile = VulkanTeile { instanz, geraet, bilder: [g_ein, g_ziel], semaphoren };
-        let platz = Arbeitsplatz::neu(device, queue, p.shader, p.ausgabe, p.einstellungen.clone())?;
+        let platz = Arbeitsplatz::neu(device, queue, p.shader, p.ausgabe, p.einstellungen.clone(), true)?;
         let mut a = RoehreAustausch {
             platz,
             eingang,

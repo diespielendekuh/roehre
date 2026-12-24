@@ -179,12 +179,13 @@ pub unsafe extern "C" fn roehre_austausch_zeichnen_im_takt(a: *mut RoehreAustaus
     })
 }
 
-/// Wartet, bis alle Arbeit von roehre auf der Grafikkarte erledigt ist (zum Aufräumen, für
-/// Tests; im Spiel nicht nötig).
+/// Wartet, bis alle Arbeit von roehre auf der Grafikkarte erledigt ist und ein im Hintergrund
+/// entstehender Raum steht (zum Aufräumen, für Tests, im Ladebildschirm; sonst nicht nötig).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn roehre_austausch_warten(a: *mut RoehreAustausch) -> i32 {
     geschuetzt(-1, || {
         let a = unsafe { a.as_mut() }.ok_or("Austausch fehlt (NULL)")?;
+        a.platz.raum_abwarten()?;
         a.platz.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
         Ok(0)
     })

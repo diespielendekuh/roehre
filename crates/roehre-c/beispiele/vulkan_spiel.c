@@ -260,7 +260,8 @@ int main(int argc, char **argv) {
 
             /* 2. roehre rechnen lassen */
             ROEHRE(roehre_austausch_zeichnen(a, modus, 3.0f));
-            if (notweg) ROEHRE(roehre_austausch_warten(a));
+            /* Der Raum entsteht nebenher; hier zählt das Bild, also einmal auf ihn warten */
+            if (notweg || (modus == 1 && bild == 0)) ROEHRE(roehre_austausch_warten(a));
 
             /* 3. auf „fertig“ warten, ZIEL lesen, Lesezustand wiederherstellen */
             PRUEFE(vkBeginCommandBuffer(cb[1], &bi));

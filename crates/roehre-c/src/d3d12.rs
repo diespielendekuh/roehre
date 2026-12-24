@@ -186,7 +186,7 @@ pub unsafe extern "C" fn roehre_d3d12_erstellen(p: *const RoehreAustauschParamet
             zaun: zaun.clone(),
             zaehler: zaehler.clone(),
         };
-        let platz = Arbeitsplatz::neu(device, queue, p.shader, p.ausgabe, p.einstellungen.clone())?;
+        let platz = Arbeitsplatz::neu(device, queue, p.shader, p.ausgabe, p.einstellungen.clone(), true)?;
         let mut a = RoehreAustausch {
             platz,
             eingang,

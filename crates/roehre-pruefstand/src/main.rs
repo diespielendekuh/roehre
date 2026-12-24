@@ -123,7 +123,7 @@ fn main() {
                  wgsl                                              versionsfreie Stufen (roehre-wgsl) gegen librashader und CPU\n\
                  wgsl-leistung [-o wgsl-leistung.md] [-n 60]       Zeit je Bild jeder versionsfreien Kette (1080p, 4K)\n\
                  foto, bogen, raum, formate, kamera, testbilder   Fotos\n\
-                 szene [-o ordner] [-s raum.wind=1,…] [--nur nacht] Raumszene in allen Stimmungen\n\
+                 szene [-o ordner] [-s raum.wind=1,…] [--nur nacht] [--stimmungen] Raumszene in allen Stimmungen\n\
                  moire, schlieren, helligkeit, hdr, bewegung, umschalten, stocken  Einzelmessungen"
             );
             Ok(())

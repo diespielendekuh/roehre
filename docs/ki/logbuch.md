@@ -29,8 +29,10 @@ Neue Einträge **oben**. Je Eintrag: Datum, wer (Projekt bzw. KI), was, warum, w
 - Geprüft: Tests, Prüflauf, WGSL-Vergleich; Vulkan gegen D3D12 (unter 0,1 % der Pixel weichen
   sichtbar ab), Bildformate 4:3 bis 32:9, Regler an beiden Anschlägen, D3D12-Austausch mit
   Szenen- und Konsolenwechsel im laufenden Betrieb.
-- Ungeprüft: im Spiel, auf schwächeren Grafikkarten, auf einem HDR-Bildschirm. Das erste
-  Einschalten des Raums hält das Spiel weiter etwa eine halbe Sekunde an.
+- **C-API:** Auch der erste Raum entsteht jetzt im Hintergrund, bis dahin erscheint das flache
+  Röhrenbild (erstes Bild 540 → 1,8 ms). `roehre_austausch_warten` wartet auf ihn.
+- Ungeprüft: im Spiel, auf schwächeren Grafikkarten, auf einem HDR-Bildschirm. Der Vulkan-Weg der
+  C-API lief nach dieser Änderung nicht, nur D3D12.
 
 
 

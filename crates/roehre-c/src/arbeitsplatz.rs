@@ -70,16 +70,20 @@ pub(crate) struct Arbeitsplatz {
     raum: Option<(Raum, FlaechenZiel)>,
     /// Der nächste Raum entsteht nebenher; bis er steht, zeichnet der alte weiter
     baustelle: Option<Baustelle>,
+    /// Auch der erste Raum entsteht nebenher; bis er steht, erscheint das flache Röhrenbild.
+    /// Im Spiel ja (sonst steht es beim Einschalten 0,5 s), in der Launcher-Vorschau nein
+    /// (dort zählt das eine bestellte Bild).
+    nebenher: bool,
     format: wgpu::TextureFormat,
     shader: PathBuf,
     einstellungen: Einstellungen,
 }
 
 impl Arbeitsplatz {
-    pub fn neu(device: wgpu::Device, queue: wgpu::Queue, shader: PathBuf, ausgabe: Ausgabe, e: Einstellungen) -> Result<Self, String> {
+    pub fn neu(device: wgpu::Device, queue: wgpu::Queue, shader: PathBuf, ausgabe: Ausgabe, e: Einstellungen, nebenher: bool) -> Result<Self, String> {
         let format = ausgabe.format;
         let roehre = Roehre::neu(&device, &queue, shader.clone(), e.clone(), ausgabe).map_err(|f| f.to_string())?;
-        Ok(Self { device, queue, roehre, raum: None, baustelle: None, format, shader, einstellungen: e })
+        Ok(Self { device, queue, roehre, raum: None, baustelle: None, nebenher, format, shader, einstellungen: e })
     }
 
     /// Neue Einstellungen. Muss die Shaderkette gewechselt werden, geschieht das im
@@ -91,6 +95,14 @@ impl Arbeitsplatz {
         }
         if warten {
             self.roehre.warte_auf_kette().map_err(|f| f.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Wartet auf einen Raum, der gerade nebenher entsteht.
+    pub fn raum_abwarten(&mut self) -> Result<(), String> {
+        if let Some(b) = self.baustelle.take() {
+            self.raum = Some(b.join().map_err(|_| "Bau des Raums abgebrochen".to_string())??);
         }
         Ok(())
     }
@@ -112,24 +124,25 @@ impl Arbeitsplatz {
             Modus::Flach => self.roehre.zeichne_im_takt(enc, eingang_textur, eingang, ziel, groesse, takt).map(|_| ()).map_err(|f| f.to_string()),
             Modus::Raum => {
                 // Der Fernseher hat das Format des Bildes. Ändert es sich (oder Konsole oder Szene),
-                // wird ein neuer Raum gebaut: der erste sofort, jeder weitere nebenher, damit das
-                // Spiel beim Umstellen im Menü nicht stockt (ein Raum braucht 0,7 s).
+                // wird ein neuer Raum gebaut, im Spiel immer nebenher, damit es beim Einschalten
+                // und Umstellen nicht stockt (ein Raum braucht 0,5 s).
                 let plan = Bauplan {
                     format: bildformat(&self.einstellungen, eingang, groesse),
                     konsole: Konsole::aus(self.einstellungen.auswahl("raum.konsole")),
                     szene: Szenenart::aus(self.einstellungen.auswahl("raum.szene")),
                 };
-                if self.raum.is_none() {
+                if self.raum.is_none() && !self.nebenher {
                     self.raum = Some(plan.bauen(&self.device, &self.queue, &self.shader, self.format)?);
                 } else if self.baustelle.as_ref().is_some_and(|b| b.is_finished()) {
-                    let fertig = self.baustelle.take().expect("eben gesehen").join().map_err(|_| "Bau des Raums abgebrochen".to_string())?;
-                    self.raum = Some(fertig?);
+                    self.raum_abwarten()?;
                 }
-                if self.baustelle.is_none() && self.raum.as_ref().is_some_and(|(r, _)| !plan.passt(r)) {
+                if self.baustelle.is_none() && self.raum.as_ref().is_none_or(|(r, _)| !plan.passt(r)) {
                     let (device, queue, shader, ziel) = (self.device.clone(), self.queue.clone(), self.shader.clone(), self.format);
                     self.baustelle = std::thread::Builder::new().name("roehre: Raum".into()).spawn(move || plan.bauen(&device, &queue, &shader, ziel)).ok();
                 }
-                let (raum, flaeche) = self.raum.as_mut().expect("angelegt");
+                let Some((raum, flaeche)) = self.raum.as_mut() else {
+                    return self.roehre.zeichne_im_takt(enc, eingang_textur, eingang, ziel, groesse, takt).map(|_| ()).map_err(|f| f.to_string());
+                };
                 let werte = self.roehre.zeichne_flaeche(enc, eingang_textur, eingang, flaeche).map_err(|f| f.to_string())?;
                 let a = Ansicht::aus_einstellungen_fuer(&self.einstellungen, zeit, groesse.0 as f32 / groesse.1.max(1) as f32, raum.bildformat());
                 raum.zeichne(&self.device, &self.queue, enc, ziel, groesse, flaeche, &werte, &a);

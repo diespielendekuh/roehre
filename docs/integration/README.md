@@ -33,7 +33,8 @@ Für jedes Spiel, das schon einen älteren Stand eingebaut hat:
 4. **Zeit:** `roehre_austausch_zeichnen` eine fortlaufende Zeit in Sekunden geben (oder −1). Sie
    treibt Wind, Tageszeit und Wetter; springt sie zurück, springt auch die Tageszeit.
 5. **Konsole:** `raum.konsole = "n64"` bei Spielen dieser Konsole vorwählen, sie bleibt wählbar.
-6. **Beim ersten Einschalten** des Raums steht das Spiel etwa eine halbe Sekunde, danach nicht
-   mehr. Am besten schon beim Laden einmal im Raum-Modus zeichnen, wenn er eingestellt ist.
+6. **Beim ersten Einschalten** entsteht der Raum im Hintergrund, etwa eine halbe Sekunde lang
+   erscheint das flache Röhrenbild. Wer das beim Start nicht zeigen will, zeichnet im
+   Ladebildschirm einmal im Raum-Modus und ruft `roehre_austausch_warten` auf.
 7. **Prüfen:** alle Stimmungen, jede Nähe, Fenster in 4:3, 16:9 und 21:9, Umschalten im Betrieb,
    Neustart mit alten Einstellungen, Bildzeit auf einer schwächeren Karte mit `sparsam`.
