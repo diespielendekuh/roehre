@@ -128,16 +128,17 @@ fn glatt(a: f32, b: f32, x: f32) -> f32 {
 }
 
 /// Wechselhaftes Wetter: (Wolken, Nebel, Regen) zur Zeit `zeit` (Sekunden). Ein Durchlauf dauert
-/// 28 Minuten: aufgelockert, zuziehen, Regen, danach Dunst, der sich wieder auflöst. Kein
-/// Durchlauf regnet gleich stark.
+/// 34 Minuten: aufgelockert, zuziehen, Regen, danach Dunst, der sich wieder auflöst. Kein
+/// Durchlauf regnet gleich stark. Der erste Sonnenuntergang (mit der Standard-Tagesdauer nach
+/// neun bis zwölf Minuten) bleibt frei; der Regen kommt mit der Dunkelheit.
 fn wechselhaft(zeit: f32) -> [f32; 3] {
     let t = zeit.max(0.0) / 60.0;
-    let runde = (t / 28.0).floor();
-    let m = t - runde * 28.0;
+    let runde = (t / 34.0).floor();
+    let m = t - runde * 34.0;
     let staerke = 0.55 + 0.4 * (runde * 2.399 + 0.9).sin().abs();
-    let regen = glatt(8.5, 11.5, m) * (1.0 - glatt(16.0, 19.0, m)) * staerke;
-    let wolken = 0.40 + 0.55 * glatt(5.0, 9.0, m) * (1.0 - glatt(19.0, 25.0, m)) + 0.08 * (t * 0.9).sin();
-    let nebel = 0.18 + 0.55 * glatt(15.0, 20.0, m) * (1.0 - glatt(22.0, 27.5, m)) + 0.15 * glatt(8.0, 11.0, m) * (1.0 - glatt(15.0, 18.0, m));
+    let regen = glatt(14.5, 18.0, m) * (1.0 - glatt(22.5, 25.5, m)) * staerke;
+    let wolken = 0.34 + 0.60 * glatt(11.5, 15.5, m) * (1.0 - glatt(25.0, 31.0, m)) + 0.08 * (t * 0.9).sin();
+    let nebel = 0.16 + 0.55 * glatt(21.5, 26.5, m) * (1.0 - glatt(28.5, 33.5, m)) + 0.15 * glatt(14.0, 17.0, m) * (1.0 - glatt(21.5, 24.5, m));
     [wolken.clamp(0.0, 1.0), nebel, regen]
 }
 
@@ -345,6 +346,14 @@ mod tests {
         assert!(nacht.dunkel > 0.95 && nacht.laternen > 0.95);
         let tag = himmel(&Stimmung { uhr: 15.7, ..Default::default() });
         assert!(tag.dunkel < 0.1);
+    }
+
+    #[test]
+    fn der_erste_sonnenuntergang_ist_zu_sehen() {
+        for minute in 8..=12 {
+            let w = wechselhaft(minute as f32 * 60.0);
+            assert!(w[0] < 0.55 && w[2] == 0.0, "Minute {minute}: {w:?}");
+        }
     }
 
     #[test]
