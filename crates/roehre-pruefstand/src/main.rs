@@ -17,6 +17,7 @@ mod gpu;
 mod leistung;
 mod moire;
 mod szene3d;
+mod stimmungen;
 mod wgsl;
 mod wgsl_erzeugen;
 mod wgsl_kette;
@@ -54,6 +55,7 @@ fn main() {
         "testbilder" => testbilder(Path::new(&opt("-o").unwrap_or("testbilder".into()))),
         "umschalten" => umschalten(),
         "moire" => moire_messen(opt("-v")).map(|_| ()),
+        "schlieren" => schlieren_messen(opt("-v")).map(|_| ()),
         "flaeche" => flaeche_vorfuehren(
             &opt("-v").unwrap_or("scart-rgb".into()),
             Path::new(&opt("-o").unwrap_or("flaeche.png".into())),
@@ -78,6 +80,17 @@ fn main() {
             args.iter().any(|x| x == "--nur-unschaerfe"),
             opt("--zeit").and_then(|z| z.parse().ok()),
         ),
+        "szene" => stimmungen::fotografieren(
+            &opt("-v").unwrap_or("scart-rgb".into()),
+            &opt("-b").unwrap_or("pixelszene".into()),
+            groesse(&opt("-g").unwrap_or("1920x1080".into())),
+            Path::new(&opt("-o").unwrap_or("szene".into())),
+            &opt("-s").unwrap_or_default(),
+            &opt("--nur").unwrap_or_default(),
+            opt("--zeit").and_then(|z| z.parse().ok()),
+            args.iter().any(|x| x == "--sofort"),
+            args.iter().any(|x| x == "--stimmungen"),
+        ),
         "bewegung" => bewegung_messen(
             opt("-n").and_then(|n| n.parse().ok()).unwrap_or(4.0),
             Path::new(&opt("-o").unwrap_or("bewegung.png".into())),
@@ -88,7 +101,9 @@ fn main() {
             Path::new(&opt("-o").unwrap_or("leistung.md".into())),
             opt("-n").and_then(|n| n.parse().ok()).unwrap_or(120),
             args.iter().any(|a| a == "--nur-1080p"),
+            args.iter().any(|a| a == "--nur-raum"),
         ),
+        "stocken" => leistung::stocken(&shader_ordner(), opt("-n").and_then(|n| n.parse().ok()).unwrap_or(6.0)),
         "pruefe" => pruefe(args.iter().any(|a| a == "--neu")),
         "wgsl" => wgsl::pruefen(&shader_ordner()),
         "wgsl-leistung" => wgsl_leistung::messen(
@@ -103,12 +118,13 @@ fn main() {
         _ => {
             eprintln!(
                 "roehre-pruefstand <befehl>\n\n\
-                 leistung [-o leistung.md] [-n 120] [--nur-1080p]   Leistung messen (Filter, 3D-Raum, Kosten je Regler)\n\
+                 leistung [-o leistung.md] [-n 120] [--nur-1080p] [--nur-raum]  Leistung messen (Filter, 3D-Raum, Kosten je Regler)\n\
                  pruefe [--neu]                                    Referenzbilder, Moiré, Helligkeit, Strahl\n\
                  wgsl                                              versionsfreie Stufen (roehre-wgsl) gegen librashader und CPU\n\
                  wgsl-leistung [-o wgsl-leistung.md] [-n 60]       Zeit je Bild jeder versionsfreien Kette (1080p, 4K)\n\
                  foto, bogen, raum, formate, kamera, testbilder   Fotos\n\
-                 moire, helligkeit, hdr, bewegung, umschalten      Einzelmessungen"
+                 szene [-o ordner] [-s raum.wind=1,…] [--nur nacht] [--stimmungen] Raumszene in allen Stimmungen\n\
+                 moire, schlieren, helligkeit, hdr, bewegung, umschalten, stocken  Einzelmessungen"
             );
             Ok(())
         }
@@ -439,6 +455,66 @@ fn moire_messen(nur: Option<String>) -> Result<Vec<String>, Box<dyn std::error::
                         g.0, g.1
                     ));
                 }
+            }
+        }
+    }
+    Ok(verstoesse)
+}
+
+/// Größte erlaubte Schlieren in einer glatten Fläche (Prozent der Helligkeit). Gemessen liegen
+/// alle unter 1,1 %, nur `breitbild-roehre` bei 2,2 % (Vignette und schwarze Seitenränder).
+const SCHLIEREN_GRENZE: f64 = 2.5;
+
+/// Glatte graue Flächen durch jede Voreinstellung, bei drei Eingangsgrößen. pc-vga zeigte bei
+/// 1080p große dunkle Flecken, die in den Zeilen- und Spaltenmitteln von `moire_messen` nicht
+/// auftauchten.
+fn schlieren_messen(nur: Option<String>) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let faelle = [
+        (320u32, 240u32, (1920u32, 1080u32)),
+        (320, 240, (2560, 1440)),
+        (320, 240, (3840, 2160)),
+        (640, 480, (1920, 1080)),
+        (640, 480, (2560, 1440)),
+        (1440, 1080, (1920, 1080)),
+    ];
+    println!("| Voreinstellung | 240→1080 | 240→1440 | 240→2160 | 480→1080 | 480→1440 | 1080→1080 |");
+    println!("|---|---:|---:|---:|---:|---:|---:|");
+    let liste: Vec<_> = roehre_modell::voreinstellungen()
+        .iter()
+        .filter(|v| v.schluessel != "aus" && nur.as_deref().is_none_or(|n| n == v.schluessel))
+        .collect();
+    let gpu = Gpu::neu();
+    let mut verstoesse = Vec::new();
+    let mut roehre = Roehre::neu(&gpu.device, &gpu.queue, shader_ordner(), Einstellungen::standard(), gpu::ZIELFORMAT)?;
+    for v in liste {
+        roehre.uebernehme(Einstellungen::voreinstellung(v.schluessel)?);
+        roehre.warte_auf_kette()?;
+        let mut bilder = Vec::new();
+        for (i, (b, h, g)) in faelle.into_iter().enumerate() {
+            for grau in [80u8, 215] {
+                let bild = Bild::neu(b, h, [grau; 3]);
+                let voll = rendere(&gpu, &mut roehre, &bild, g, 2)?;
+                bilder.push((i, grau, voll, roehre.flaeche(&eingang_von(&bild), g)));
+            }
+        }
+        // Das Mitteln ist reine Rechenarbeit: alle Bilder einer Voreinstellung gleichzeitig
+        let werte: Vec<(usize, u8, f64)> = std::thread::scope(|s| {
+            let f: Vec<_> = bilder
+                .iter()
+                .map(|(i, grau, voll, r)| s.spawn(move || (*i, *grau, moire::schlieren(voll, r.x, r.y, r.breite, r.hoehe))))
+                .collect();
+            f.into_iter().map(|f| f.join().expect("Messfaden")).collect()
+        });
+        let spalten: Vec<String> = (0..faelle.len())
+            .map(|i| format!("{:.2} %", werte.iter().filter(|w| w.0 == i).map(|w| w.2).fold(0.0, f64::max)))
+            .collect();
+        println!("| {} | {} |", v.schluessel, spalten.join(" | "));
+        for (i, grau, wert) in werte {
+            // bewusst verneint: ein NaN-Messwert soll als Verstoß zählen
+            #[allow(clippy::neg_cmp_op_on_partial_ord)]
+            if !(wert <= SCHLIEREN_GRENZE) {
+                let (_, h, g) = faelle[i];
+                verstoesse.push(format!("Schlieren {} {h} Zeilen auf {}×{}, Grau {grau}: {wert:.2} %", v.schluessel, g.0, g.1));
             }
         }
     }
@@ -795,6 +871,7 @@ fn pruefe(neu: bool) -> Ergebnis {
 
     // 2. Moiré und 3. Helligkeit
     verstoesse.extend(moire_messen(None)?);
+    verstoesse.extend(schlieren_messen(None)?);
     verstoesse.extend(helligkeit_messen()?);
 
     // 4. Strahlsimulation: Lichtsumme der Teilbilder = Original × Verstärkung
@@ -1089,7 +1166,7 @@ fn raum_fotos(v: &str, g: (u32, u32), ordner: &Path, wandbild: Option<std::path:
     )?;
     let flaeche = roehre_wgpu::FlaechenZiel::neu(&gpu.device, 1440, 1080);
     let t = Instant::now();
-    let mut raum = Raum::neu(&gpu.device, &gpu.queue, &shader_ordner(), gpu::ZIELFORMAT)?;
+    let mut raum = Raum::neu_szene(&gpu.device, &gpu.queue, &shader_ordner(), gpu::ZIELFORMAT, 4.0 / 3.0, roehre_raum::Konsole::Keine, roehre_raum::Szenenart::Klassisch)?;
     eprintln!(
         "Raum aufgebaut: {} Dreiecke, {:.1} s",
         raum.dreiecke(),

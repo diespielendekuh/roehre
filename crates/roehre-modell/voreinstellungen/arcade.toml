@@ -1,7 +1,7 @@
 # Voreinstellung „Arcade-Automat“
 # 15-kHz-Monitor eines Spielautomaten: grobe Lochmaske, helles Bild mit kräftigem
 # Überstrahlen und Lichthof, stärker gewölbtes Glas.
-version = 1
+version = 2
 
 [meta]
 name = "Arcade-Automat"

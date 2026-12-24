@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Instant;
 
-use roehre_raum::{Ansicht, Raum};
+use roehre_raum::{Ansicht, Konsole, Raum, Szenenart};
 use roehre_wgpu::{Ausgabe, Eingang, Einstellungen, FlaechenZiel, Roehre, Takt, Wert};
 
 use crate::Ergebnis;
@@ -204,7 +204,16 @@ fn raum(
         e.clone(),
         crate::gpu::ZIELFORMAT,
     )?;
-    let mut raum = Raum::neu(&gpu.device, &gpu.queue, shader, crate::gpu::ZIELFORMAT)?;
+    let mut raum = Raum::neu_szene(
+        &gpu.device,
+        &gpu.queue,
+        shader,
+        crate::gpu::ZIELFORMAT,
+        4.0 / 3.0,
+        Konsole::Keine,
+        Szenenart::aus(e.auswahl("raum.szene")),
+    )?;
+    raum.warte_auf_licht();
     let flaeche = FlaechenZiel::neu(&gpu.device, 1440, 1080);
     let (t, ein) = eingang(gpu);
     let ziel = gpu.ziel(g.0, g.1);
@@ -240,7 +249,7 @@ fn anteil(ms: f64) -> String {
     format!("{:.0} %", ms / (1000.0 / 60.0) * 100.0)
 }
 
-pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool) -> Ergebnis {
+pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool, nur_raum: bool) -> Ergebnis {
     let gpu = Gpu::neu();
     let messer = Messer::neu(&gpu);
     let groessen: Vec<_> = GROESSEN
@@ -273,7 +282,7 @@ pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool) -> Erg
         kopf.last().expect("eine Größe")
     )?;
     writeln!(md, "|---|{}---|", "---|".repeat(kopf.len()))?;
-    for v in roehre_modell::voreinstellungen() {
+    for v in roehre_modell::voreinstellungen().iter().filter(|_| !nur_raum) {
         let e = Einstellungen::voreinstellung(v.schluessel)?;
         let mut zellen = Vec::new();
         let mut letzte = 0.0;
@@ -314,29 +323,53 @@ pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool) -> Erg
     )?;
     writeln!(md, "|---|{}---|", "---|".repeat(kopf.len()))?;
     let basis = Einstellungen::voreinstellung("wohnzimmer-90er-composite")?;
+    let wahl = |s: &str| Wert::Auswahl(s.into());
+    let klar = |zeit: &str| {
+        mit(
+            basis.clone(),
+            &[
+                ("raum.tageszeit", wahl(zeit)),
+                ("raum.wetter", wahl("klar")),
+            ],
+        )
+    };
     let raumfaelle: Vec<(&str, Einstellungen)> = vec![
-        ("Standard (Unschärfe 0,3, Glühen 0,5)", basis.clone()),
+        ("Herbst, Abendrot (Standard)", klar("abendrot")),
+        ("Herbst, Nacht", klar("nacht")),
         (
-            "ohne Tiefenunschärfe",
-            mit(basis.clone(), &[("raum.unschaerfe", Wert::Zahl(0.0))]),
+            "Herbst, Dämmerung und Regen",
+            mit(klar("daemmerung"), &[("raum.wetter", wahl("regen"))]),
         ),
         (
-            "ohne Glühen",
-            mit(basis.clone(), &[("raum.gluehen", Wert::Zahl(0.0))]),
+            "Herbst, Abendrot, Nähe weit (mehr Raum im Bild)",
+            mit(klar("abendrot"), &[("raum.naehe", Wert::Zahl(0.0))]),
         ),
         (
-            "ohne beides",
+            "Herbst, Abendrot, Nähe ganz nah",
+            mit(klar("abendrot"), &[("raum.naehe", Wert::Zahl(1.0))]),
+        ),
+        (
+            "Herbst, Abendrot, Qualität sparsam",
+            mit(klar("abendrot"), &[("raum.qualitaet", wahl("sparsam"))]),
+        ),
+        (
+            "Herbst, Abendrot, Qualität hoch",
+            mit(klar("abendrot"), &[("raum.qualitaet", wahl("hoch"))]),
+        ),
+        (
+            "Herbst, Abendrot, ohne Dunst, Unschärfe, Glühen",
             mit(
-                basis.clone(),
+                klar("abendrot"),
                 &[
+                    ("raum.dunst", Wert::Zahl(0.0)),
                     ("raum.unschaerfe", Wert::Zahl(0.0)),
                     ("raum.gluehen", Wert::Zahl(0.0)),
                 ],
             ),
         ),
         (
-            "Nähe weit (mehr Raum im Bild)",
-            mit(basis.clone(), &[("raum.naehe", Wert::Zahl(0.0))]),
+            "Klassische Szene",
+            mit(basis.clone(), &[("raum.szene", wahl("klassisch"))]),
         ),
     ];
     for (name, e) in &raumfaelle {
@@ -354,6 +387,12 @@ pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool) -> Erg
             zellen.join(" | "),
             anteil(letzte)
         )?;
+    }
+
+    if nur_raum {
+        std::fs::write(pfad, md)?;
+        eprintln!("geschrieben: {}", pfad.display());
+        return Ok(());
     }
 
     // 3. Kosten je Regler (Röhre flach, größte gemessene Auflösung)
@@ -473,5 +512,42 @@ pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool) -> Erg
     std::fs::write(pfad, &md)?;
     eprintln!("{}", pfad.display());
     println!("{md}");
+    Ok(())
+}
+
+/// Stockt der Raum in den ersten Sekunden? Zeichnet ihn im 60-Hz-Takt wie ein Spiel und nennt
+/// die längsten Bilder (Zeit im Prozessor bis zum Abschicken; dort hinge das Spiel).
+pub fn stocken(shader: &Path, sekunden: f32) -> Ergebnis {
+    let gpu = Gpu::neu();
+    let e = Einstellungen::voreinstellung("scart-rgb")?;
+    let mut r = Roehre::neu(&gpu.device, &gpu.queue, shader, e.clone(), crate::gpu::ZIELFORMAT)?;
+    let flaeche = FlaechenZiel::neu(&gpu.device, 1440, 1080);
+    let (t, ein) = eingang(&gpu);
+    let g = (1920, 1080);
+    let ziel = gpu.ziel(g.0, g.1);
+    let ansicht = ziel.create_view(&Default::default());
+    let start = std::time::Instant::now();
+    let mut raum = Raum::neu_szene(&gpu.device, &gpu.queue, shader, crate::gpu::ZIELFORMAT, 4.0 / 3.0, Konsole::Keine, Szenenart::Herbst)?;
+    println!("Aufbau {:.0} ms ({})", start.elapsed().as_secs_f64() * 1000.0, gpu.adapter_name);
+    let start = std::time::Instant::now();
+    let mut bilder: Vec<(f64, f64)> = Vec::new();
+    while start.elapsed().as_secs_f32() < sekunden {
+        let a = std::time::Instant::now();
+        let zeit = start.elapsed().as_secs_f32();
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        let werte = r.zeichne_flaeche(&mut enc, &t, &ein, &flaeche)?;
+        raum.zeichne(&gpu.device, &gpu.queue, &mut enc, &ansicht, g, &flaeche, &werte, &Ansicht::aus_einstellungen(&e, zeit, 16.0 / 9.0));
+        let nr = gpu.queue.submit([enc.finish()]);
+        gpu.device.poll(wgpu::PollType::Wait { submission_index: Some(nr), timeout: None })?;
+        let ms = a.elapsed().as_secs_f64() * 1000.0;
+        bilder.push((ms, zeit as f64));
+        std::thread::sleep(std::time::Duration::from_secs_f64((1.0 / 60.0 - ms / 1000.0).max(0.0)));
+    }
+    let anzahl = bilder.len();
+    bilder.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("{anzahl} Bilder, Median {:.1} ms", bilder[anzahl / 2].0);
+    for (ms, zeit) in bilder.iter().take(8) {
+        println!("  {ms:6.1} ms bei {zeit:.2} s");
+    }
     Ok(())
 }

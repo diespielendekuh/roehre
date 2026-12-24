@@ -401,6 +401,7 @@ impl Roehre {
             flaeche: (ziel.breite, ziel.hoehe),
             hdr: false,
             flaeche_modus: true,
+            verdoppelt: wirksam.hoehe > eingang.hoehe,
         };
         let plan = self.setze_parameter(&kontext);
         self.letzter_plan = Some(plan);
@@ -563,7 +564,7 @@ impl Roehre {
 
         // Parameter setzen (Regler wirken sofort, auch während eine neue Kette gebaut wird)
         let hdr = self.ausgabe.ist_hdr();
-        let kontext = roehre_kette::Kontext { eingang: (wirksam.breite, wirksam.hoehe), flaeche: (r.breite, r.hoehe), hdr, flaeche_modus: false };
+        let kontext = roehre_kette::Kontext { eingang: (wirksam.breite, wirksam.hoehe), flaeche: (r.breite, r.hoehe), hdr, flaeche_modus: false, verdoppelt: wirksam.hoehe > eingang.hoehe };
         let plan = roehre_kette::plane(&self.einstellungen, &kontext);
         if hdr && self.einstellungen.schalter("allgemein.roehre") {
             self.eichung.abholen(&self.device);
@@ -624,7 +625,7 @@ fn wirksam(ordner: &std::path::Path, mut e: Einstellungen) -> Einstellungen {
 
 fn kette_fuer(e: &Einstellungen) -> Kette {
     // Die Kettenwahl hängt nicht von den Größen ab.
-    let k = roehre_kette::Kontext { eingang: (1, 1), flaeche: (1, 1), hdr: false, flaeche_modus: false };
+    let k = roehre_kette::Kontext { eingang: (1, 1), flaeche: (1, 1), hdr: false, flaeche_modus: false, verdoppelt: false };
     roehre_kette::plane(e, &k).kette
 }
 

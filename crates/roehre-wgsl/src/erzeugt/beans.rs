@@ -613,7 +613,7 @@ pub const BEANS_RGB: Erzeugt = Erzeugt {
             }),
             push: Some(Puffer {
                 nummer: 3,
-                groesse: 48,
+                groesse: 64,
                 ecke: true,
                 punkt: true,
             }),
@@ -632,6 +632,21 @@ pub const BEANS_RGB: Erzeugt = Erzeugt {
                     ort: Ort::Push,
                     lage: 36,
                     wert: Wert::Regler("roehre_kurve"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 40,
+                    wert: Wert::Regler("roehre_maske_px"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 44,
+                    wert: Wert::Regler("roehre_maske_hell"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 48,
+                    wert: Wert::Regler("roehre_maske_dunkel"),
                 },
                 Feld {
                     ort: Ort::Ubo,
@@ -756,6 +771,24 @@ pub const BEANS_RGB: Erzeugt = Erzeugt {
             standard: 1.0,
             kleinst: 0.0,
             groesst: 1.0,
+        },
+        Regler {
+            name: "roehre_maske_dunkel",
+            standard: 1.0,
+            kleinst: 0.0,
+            groesst: 1.5,
+        },
+        Regler {
+            name: "roehre_maske_hell",
+            standard: 1.0,
+            kleinst: 0.0,
+            groesst: 1.5,
+        },
+        Regler {
+            name: "roehre_maske_px",
+            standard: 0.0,
+            kleinst: 0.0,
+            groesst: 5.0,
         },
         Regler {
             name: "roehre_verstaerkung",
@@ -1373,7 +1406,7 @@ pub const BEANS_SIGNAL: Erzeugt = Erzeugt {
             }),
             push: Some(Puffer {
                 nummer: 3,
-                groesse: 48,
+                groesse: 64,
                 ecke: true,
                 punkt: true,
             }),
@@ -1392,6 +1425,21 @@ pub const BEANS_SIGNAL: Erzeugt = Erzeugt {
                     ort: Ort::Push,
                     lage: 36,
                     wert: Wert::Regler("roehre_kurve"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 40,
+                    wert: Wert::Regler("roehre_maske_px"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 44,
+                    wert: Wert::Regler("roehre_maske_hell"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 48,
+                    wert: Wert::Regler("roehre_maske_dunkel"),
                 },
                 Feld {
                     ort: Ort::Ubo,
@@ -1516,6 +1564,24 @@ pub const BEANS_SIGNAL: Erzeugt = Erzeugt {
             standard: 1.0,
             kleinst: 0.0,
             groesst: 1.0,
+        },
+        Regler {
+            name: "roehre_maske_dunkel",
+            standard: 1.0,
+            kleinst: 0.0,
+            groesst: 1.5,
+        },
+        Regler {
+            name: "roehre_maske_hell",
+            standard: 1.0,
+            kleinst: 0.0,
+            groesst: 1.5,
+        },
+        Regler {
+            name: "roehre_maske_px",
+            standard: 0.0,
+            kleinst: 0.0,
+            groesst: 5.0,
         },
         Regler {
             name: "roehre_verstaerkung",
@@ -1769,7 +1835,7 @@ pub const BEANS_SCHNELL: Erzeugt = Erzeugt {
             }),
             push: Some(Puffer {
                 nummer: 3,
-                groesse: 48,
+                groesse: 64,
                 ecke: true,
                 punkt: true,
             }),
@@ -1788,6 +1854,21 @@ pub const BEANS_SCHNELL: Erzeugt = Erzeugt {
                     ort: Ort::Push,
                     lage: 36,
                     wert: Wert::Regler("roehre_kurve"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 40,
+                    wert: Wert::Regler("roehre_maske_px"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 44,
+                    wert: Wert::Regler("roehre_maske_hell"),
+                },
+                Feld {
+                    ort: Ort::Push,
+                    lage: 48,
+                    wert: Wert::Regler("roehre_maske_dunkel"),
                 },
                 Feld {
                     ort: Ort::Ubo,
@@ -1868,6 +1949,24 @@ pub const BEANS_SCHNELL: Erzeugt = Erzeugt {
             standard: 1.0,
             kleinst: 0.0,
             groesst: 1.0,
+        },
+        Regler {
+            name: "roehre_maske_dunkel",
+            standard: 1.0,
+            kleinst: 0.0,
+            groesst: 1.5,
+        },
+        Regler {
+            name: "roehre_maske_hell",
+            standard: 1.0,
+            kleinst: 0.0,
+            groesst: 1.5,
+        },
+        Regler {
+            name: "roehre_maske_px",
+            standard: 0.0,
+            kleinst: 0.0,
+            groesst: 5.0,
         },
         Regler {
             name: "roehre_verstaerkung",

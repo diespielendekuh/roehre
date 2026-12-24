@@ -2,7 +2,7 @@
 # Späte Röhrenfernseher mit 16:9-Glas und flachem Bildschirm, am Komponenten- bzw.
 # RGB-Eingang: Ein 4:3-Spiel sitzt mittig, links und rechts bleibt schwarzer Leuchtstoff
 # hinter dem Glas. Feine Streifenmaske, flach, wenig Glühen.
-version = 1
+version = 2
 
 [meta]
 name = "Breitbild-Röhre (16:9, 2000er)"

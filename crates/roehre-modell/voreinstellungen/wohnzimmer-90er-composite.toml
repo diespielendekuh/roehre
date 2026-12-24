@@ -1,7 +1,7 @@
 # Voreinstellung „Wohnzimmer-Fernseher 90er (Composite)“
 # Ein typischer Fernseher, angeschlossen über das gelbe Cinch-Kabel:
 # Farbsäume, Regenbogen an feinen Mustern, weichere Zeilen, mehr Licht im Glas.
-version = 1
+version = 2
 
 [meta]
 name = "Wohnzimmer-Fernseher 90er (Composite)"

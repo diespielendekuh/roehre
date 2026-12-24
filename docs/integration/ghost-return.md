@@ -59,3 +59,8 @@ Installieren daneben ausgepackt (`roehre/shader/`). `roehre.dll` wird verzögert
 - Leistung im Spiel nicht gemessen (nur gesehen: läuft flüssig bei 2826×1696).
 - Größenwechsel des Fensters, Vollbild, HDR, 120 Hz und mehr (Strahlsimulation) nicht geprüft.
 - Vulkan-Weg nicht eingebaut (das Spiel läuft unter Windows mit D3D12).
+
+## Offen seit 24.12.2026
+
+Neue Raumszene, Stimmungen und Regler übernehmen: Schritte in
+[README.md](README.md#umstellung-auf-den-stand-vom-24122026-szene-herbst).

@@ -1,6 +1,6 @@
 # Stand von roehre (für KIs und Menschen)
 
-**Zuletzt aktualisiert:** 2026-11-10 (Zweige `ki/ghost-return-bgra` und `helfer/terranigma` zusammengeführt: `roehre-wgsl` und der Fernseher in jedem Bildformat stehen jetzt in einem Stand; C-API: BGRA-Bilder, FXC unter D3D12; Einbau in Ghost Return) · **Standardbranch:** `claude/exciting-brahmagupta-5fyjr0`
+**Zuletzt aktualisiert:** 2026-12-24 (neue Raumszene `herbst` mit Fenster, Tageszeit und Wetter, fertige Raumstimmungen, Filterfehler behoben, Raum lädt ohne Aussetzer) · **Standardbranch:** `claude/exciting-brahmagupta-5fyjr0`
 
 Diese Datei ist die eine Stelle, an der der aktuelle Stand steht. Wer roehre ändert,
 aktualisiert sie (Regeln: [AGENTS.md](../../AGENTS.md)).
@@ -23,7 +23,7 @@ Spielbild → [Vorstufe: virtuelle Zeilen] → [Röhre: guest-advanced] → [Zus
 
 | Bereich | Stand | Wo |
 |---|---|---|
-| Einstellungsmodell (76 Optionen, 13 Gruppen, Grenzen, deutsche Texte, TOML/JSON, Versionierung) | fertig | `crates/roehre-modell` |
+| Einstellungsmodell (88 Optionen, 13 Gruppen, Grenzen, deutsche Texte, TOML/JSON, Versionierung) | fertig | `crates/roehre-modell` |
 | Voreinstellungen `aus`, `scart-rgb`, `wohnzimmer-90er-composite`, `wohnzimmer-90er-pal`, `svideo`, `pvm`, `bvm`, `arcade`, `pc-vga`, `breitbild-roehre` | fertig, auf Helligkeit und Moiré abgestimmt | `crates/roehre-modell/voreinstellungen/*.toml` |
 | Breitbild-Röhre (16:9-Glas, 4:3-Inhalt) | fertig (`bildformat.roehrenformat`) | `gehaeuse.rs` |
 | GPL-freie Variante (crt-beans, MIT): Option `allgemein.lizenz`, Voreinstellungen `mit-rgb` und `mit-composite`, automatischer Rückfall ohne GPL-Ordner, eigener Helligkeitspass | fertig, Prüflauf (Referenzen, Moiré, Helligkeit) bestanden; Grenzen siehe Abschnitt 5 | `roehre-kette` (`plane_beans`), `shader/eigen/beans/` |
@@ -39,6 +39,8 @@ Spielbild → [Vorstufe: virtuelle Zeilen] → [Röhre: guest-advanced] → [Zus
 | Vorschau-Programm mit Fenster (Testbild/PNG/Folge, A/B-Vergleich, Lupe, Bildschirmfoto, alle Optionen) | fertig | `crates/roehre-vorschau` |
 | Fernseher im 3D-Raum in jedem Bildformat (8:7 SNES pixelgenau, 4:3, 16:9, stufenlos 1:1 bis 2,4:1): Röhre und Mantel folgen dem Bild, Tisch und Gegenstände passen sich an; Helligkeit des Bildes einstellbar und ohne Überstrahlen | fertig (2026-11-10), Bilder `docs/bilder/formate/` | `szene::bauen_fuer`, `Raum::neu_fuer`, `raum3d.wgsl` (`bild_strahldichte`) |
 | 3D-Vorführraum (Wohnzimmer der 80er, Röhrenfernseher nach Art früher 80er-Tischgeräte (Nussbaum, dunkle Aluminiumblende mit gerundetem Bildtunnel, Bediensäule mit VHF-/UHF-Wählern, Feinreglern und Lamellen) auf Eichentisch, Videorekorder, Kassetten, Park am Hang vor dem Fenster mit ziehenden Wolken und Auto (Option `raum.leben`), späte PS2-Optik, Rohpixel-Texturen 256², eigenes Wandbild, Tiefenunschärfe, Glühen nur aus Leuchtflächen) | fertig in Rust/wgpu; am echten Bildschirm und in der Leistung ungeprüft | `crates/roehre-raum`, `shader/eigen/raum/raum3d.wgsl` |
+| **Raumszene `herbst`** (Standard seit 2026-12-24): dasselbe Zimmer in herbstlicher Stimmung, mit Fenster zum Park, Bäumen im Wind, fallendem Laub, Tageszeit vom Nachmittag bis zur Nacht, Wetter (klar, Nebel, Regen, wechselhaft), Kerze, Staub und Lichtstrahlen, vorberechnetem Raumlicht; 12 Optionen (`raum.szene`, `.tageszeit`, `.tagesdauer`, `.wetter`, `.wind`, `.bildlicht`, `.glasspiegelung`, `.helligkeit`, `.dunst`, `.kerze`, `.lampenfarbe`, `.qualitaet`). `klassisch` ist die Szene von vorher | fertig, Bilder `docs/bilder/herbst/`; Vulkan und D3D12 (FXC) stimmen überein; in einem Spiel noch nicht gesehen | `crates/roehre-raum/src/herbst/`, `tageslicht.rs`, `shader/eigen/raum/herbst_*.wgsl`, `roehre-pruefstand szene` |
+| **Raumstimmungen**: sechs fertige Kombinationen (Herbsttag, Abendsonne, Regenabend, Nebelmorgen, Kerzenschein, nur der Fernseher) für eine einfache Auswahl im Menü | fertig, auch im Katalog-JSON (`raumstimmungen`) | `roehre-modell/src/raumstimmungen.rs` |
 | Kamera des Raums (Nähe weit/mittel/nah/ganz nah, Blickwinkel, Schwenk, Lage im Fenster per Lens Shift, 4:3–32:9) als Optionen der Gruppe `raum` mit Festwerten (`festwerte()`) | fertig, mit Prüfläufen (nie abgeschnitten, Anteil, Schwenk hält das Gerät fest) | `Kamera`, `Ansicht::aus_einstellungen`, `roehre-pruefstand kamera` |
 | C-API für C/C++-Spiele (`roehre.h`): Katalog als JSON, Einstellungen, Vorschaubild als RGBA (Launcher), Austausch mit Vulkan- und D3D12-Spielen über geteilten Grafikspeicher, flach und 3D-Raum, Strahlsimulation | fertig; **D3D12 auf RTX 5070 Ti geprüft** (flach und Raum, Testmuster korrekt); Vulkan unter Windows auf RTX 5070 Ti geprüft (Bilder korrekt; ob mit geteilten Semaphoren oder im Notweg, sagt die Ausgabe des Laufs – vom Anwender noch zu bestätigen), unter Linux auf lavapipe im Notweg | `crates/roehre-c`, `crates/roehre-c/LIESMICH.md` |
 | Leistungsmessung (Filter / 3D-Raum, 1080p / 4K, Kosten je Regler) | gemessen auf RTX 5070 Ti (Vulkan), siehe Abschnitt 2a; D3D12 und schwächere Karten offen | `roehre-pruefstand leistung`, `docs/messungen/` |
@@ -64,6 +66,25 @@ Strahlsimulation 0,23 ms je Bildschirmauffrischung (bei 240 Hz von 4,2 ms Budget
 Einordnung: Das Ziel „unter 2 ms bei 4K“ hält jede Voreinstellung auf dieser Karte mit Abstand;
 der 3D-Raum liegt bei 4K knapp darüber. Eine Mittelklassekarte (etwa halb so schnell) ist nicht
 gemessen; hochgerechnet läge die teuerste Röhre bei rund 2 ms und der Raum bei rund 5 ms.
+
+**Raum neu gemessen am 2026-12-24** (samt Filter `wohnzimmer-90er-composite`, volle Tabelle:
+`docs/messungen/2026-12-24_rtx5070ti_vulkan_raum.md`):
+
+| Fall | 1080p | 4K | Anteil am 60-Hz-Budget (4K) |
+|---|---|---|---|
+| Herbst, Abendrot (Standard) | 1.91 (2.74) | 4.02 (4.83) | 24 % |
+| Herbst, Nacht | 2.01 (2.14) | 4.12 (4.47) | 25 % |
+| Herbst, Dämmerung und Regen | 2.00 (2.11) | 4.14 (4.95) | 25 % |
+| Herbst, Abendrot, Nähe weit (mehr Raum im Bild) | 2.35 (2.60) | 4.87 (5.37) | 29 % |
+| Herbst, Abendrot, Nähe ganz nah | 1.84 (1.95) | 3.70 (4.22) | 22 % |
+| Herbst, Abendrot, Qualität sparsam | 1.59 (1.66) | 2.94 (3.64) | 18 % |
+| Herbst, Abendrot, Qualität hoch | 2.17 (2.87) | 4.37 (5.20) | 26 % |
+| Herbst, Abendrot, ohne Dunst, Unschärfe, Glühen | 1.86 (1.98) | 3.90 (4.61) | 23 % |
+| Klassische Szene | 1.65 (1.65) | 4.18 (4.76) | 25 % |
+
+Aufbau des Raums 0,5 s; danach rechnen Hintergrundfäden (nachrangig) etwa zwei Sekunden am
+Raumlicht und an den feinen Texturen. Längstes Bild dabei 7 ms (Vulkan) und 10 ms (D3D12),
+`roehre-pruefstand stocken`.
 
 ## 3. Einbauen (Rust, wgpu)
 
@@ -167,8 +188,8 @@ Vollständig: `crates/roehre-modell/src/katalog.rs`.
 
 - **GPL-freie Variante (crt-beans):** kein gewölbtes Glas, keine Bildecken und Vignette, keine
   Farbsäume oder Regenbogen bei Composite (nur weichere Farbe über die Bandbreite), keine
-  Konvergenzfehler, kein Nachleuchten, keine Maskenstärke, nur Streifenmaske (2–5 Pixel je
-  Tripel), PAL wie NTSC. Der Strahl ist weicher als bei crt-beans selbst, sonst schweben die
+  Konvergenzfehler, kein Nachleuchten, nur Streifenmaske (2–5 Pixel je Tripel; die Stärke mischt
+  seit 2026-12-24 der eigene Helligkeitspass), PAL wie NTSC. Der Strahl ist weicher als bei crt-beans selbst, sonst schweben die
   Zeilen bei 1080p (gemessen bis 3,25 %). Vergleich: `docs/bilder/gpl-frei/vergleich.jpg`
   (oben scart-rgb / mit-rgb, unten Composite GPL / MIT).
 
@@ -184,6 +205,9 @@ Vollständig: `crates/roehre-modell/src/katalog.rs`.
 
 | Datum | Änderung |
 |---|---|
+| 2026-12-24 | **Der Raum sieht anders aus:** Standard von `raum.szene` ist `herbst`; die alte Szene heißt `klassisch`. Zwölf neue Optionen (Abschnitt 2). `raum.rohpixel` ist jetzt aus. Einstellungsversion **2**: Texte mit `version = 1` verlieren beim Laden `raum.rohpixel` (alter Standard); Texte **ohne** `version` werden nicht umgestellt, das Spiel muss ein altes `rohpixel = true` dann selbst verwerfen. |
+| 2026-12-24 | Neu: `roehre_modell::raumstimmungen()`, im Katalog-JSON `raumstimmungen`. `Raum::neu_szene(…, Szenenart)`, `Raum::szene()`. Die C-API baut jeden Raum im Hintergrund: den ersten hinter dem flachen Bild, beim Wechsel von Konsole, Szene oder Bildformat zeichnet der alte weiter. `roehre_austausch_warten` wartet auch darauf. |
+| 2026-12-24 | `roehre_kette::Kontext` hat das neue Feld `verdoppelt`. `leuchtstoff.profil` trifft jetzt die Matrix seines Namens (vorher um eins verschoben) und das Trinitron-Profil hat neutrales Weiß: Bilder mit Profil ändern sich leicht in der Farbe. `pc-vga` zeichnet ohne Platz für 480 Zeilen lückenlos. In der MIT-Kette wirken `maske.staerke` und `maske.staerke_dunkel` (vorher immer volle Streifen). |
 | 2026-11-10 | Neue Option `raum.konsole` (`keine`, `n64`): Spielkonsole mit Controller auf dem Tisch, nur nach echten Vorbildern. Neu: `szene::Konsole`, `Raum::neu_mit(…, bildformat, konsole)`, `Raum::konsole()`. Fünf Materialien am Ende von `texturen::Material` ergänzt (Reihenfolge der bisherigen unverändert). |
 | 2026-11-10 | Neue Option `raum.bildhelligkeit` (0,5 … 1,5, Standard 1,0): Das Bild auf dem Fernseher überstrahlt nicht mehr; bei 1,0 entspricht es dem flachen Modus (vorher lag mittleres Grau bei 0,85). Wer die alte, grelle Wirkung will, stellt höher. Neu: `Raum::neu_fuer(…, bildformat)`, `Raum::bildformat()`, `szene::bauen_fuer`, `Kamera::bildformat`, `Ansicht::aus_einstellungen_fuer`; die bisherigen Funktionen bauen weiter das 4:3-Gerät. Die C-API wählt das Format selbst aus dem Bild. |
 | 2026-11-10 | `RoehreAustauschParameter` hat am Ende das neue Feld `kanalfolge` (0 RGBA, 1 BGRA; BGRA nur mit Ausgabe SDR). Ältere Aufrufer mit kleinerer `struktur_groesse` laufen unverändert. Der D3D12-Weg übersetzt Shader jetzt mit FXC statt mit einer im Prozess gefundenen `dxcompiler.dll` (überschreibbar mit `WGPU_DX12_COMPILER`). |

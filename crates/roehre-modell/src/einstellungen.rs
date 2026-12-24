@@ -3,7 +3,7 @@
 //! Dateiformat (TOML; JSON hat dieselbe Struktur):
 //!
 //! ```toml
-//! version = 1
+//! version = 2
 //! basis = "scart-rgb"        # optional: erbt alle Werte dieser Voreinstellung
 //!
 //! [maske]
@@ -23,7 +23,7 @@ use crate::voreinstellungen::voreinstellung;
 use crate::wert::Wert;
 
 /// Aktuelle Version des Dateiformats.
-pub const AKTUELLE_VERSION: u32 = 1;
+pub const AKTUELLE_VERSION: u32 = 2;
 
 /// Fehler beim Laden von Einstellungen.
 #[derive(Debug, thiserror::Error)]
@@ -291,9 +291,17 @@ fn pruefe(schluessel: &str, art: &OptionsArt, roh: &serde_json::Value, hinweise:
     }
 }
 
-/// Hebt ältere Dateiversionen auf die aktuelle an. Version 1 ist die erste; künftige
-/// Umbenennungen oder Umrechnungen kommen hier als eigene Schritte hinzu.
-fn migriere(version: u32, _wurzel: &mut serde_json::Map<String, serde_json::Value>, hinweise: &mut Vec<Hinweis>) {
+/// Hebt ältere Dateiversionen auf die aktuelle an, Schritt für Schritt.
+///
+/// 2 (2026-12-24): Der Raum zeigt die neue Szene `herbst`, deren Oberflächen nicht mehr gerastert
+/// sind. `raum.rohpixel = true` stand in Version 1 als Standard in jeder vollständig
+/// gespeicherten Datei und sagt nichts über den Geschmack; der Wert wird fallen gelassen.
+fn migriere(version: u32, wurzel: &mut serde_json::Map<String, serde_json::Value>, hinweise: &mut Vec<Hinweis>) {
+    if version < 2 {
+        if let Some(serde_json::Value::Object(raum)) = wurzel.get_mut("raum") {
+            raum.remove("rohpixel");
+        }
+    }
     if version < AKTUELLE_VERSION {
         hinweise.push(Hinweis::Migriert { von: version, nach: AKTUELLE_VERSION });
     }
@@ -313,7 +321,7 @@ mod tests {
     fn grenzen_und_typen_werden_geprueft() {
         let (e, h) = Einstellungen::aus_toml(
             r#"
-            version = 1
+            version = 2
             [maske]
             staerke = 7.0
             typ = "dreieck"
@@ -333,6 +341,16 @@ mod tests {
     #[test]
     fn zukunftsversion_wird_abgelehnt() {
         assert!(matches!(Einstellungen::aus_toml("version = 99"), Err(Fehler::ZukuenftigeVersion(99))));
+    }
+
+    #[test]
+    fn version_1_bringt_keine_rohpixel_mit() {
+        let (e, h) = Einstellungen::aus_toml("version = 1\n[raum]\nrohpixel = true\nnaehe = 0.4").unwrap();
+        assert!(!e.schalter("raum.rohpixel"));
+        assert_eq!(e.zahl("raum.naehe"), 0.4);
+        assert_eq!(h, [Hinweis::Migriert { von: 1, nach: 2 }]);
+        let (e, h) = Einstellungen::aus_toml("version = 2\n[raum]\nrohpixel = true").unwrap();
+        assert!(e.schalter("raum.rohpixel") && h.is_empty());
     }
 
     #[test]

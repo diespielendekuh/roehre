@@ -1,7 +1,7 @@
 # Voreinstellung „Profi-Monitor PVM“
 # Studiomonitor mit RGB-Eingang und feiner Streifenmaske (um 600 Fernsehzeilen): scharfe,
 # deutlich getrennte Zeilen, kaum Licht im Glas, fast flache Röhre.
-version = 1
+version = 2
 
 [meta]
 name = "Profi-Monitor PVM"

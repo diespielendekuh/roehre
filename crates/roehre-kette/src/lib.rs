@@ -136,7 +136,9 @@ pub fn virtuelle_groesse(e: &Einstellungen, eingang: (u32, u32), seitenverhaeltn
         return Some((eingang.0, eingang.1 * 2));
     }
     let wunsch = e.zahl("eingang.zeilen") as u32;
-    let automatik = if flaechen_hoehe >= 480.0 * MIN_PIXEL_JE_ZEILE { 480 } else { 240 };
+    // Ein 31-kHz-Monitor hatte immer 480 Zeilen; wo sie nicht einzeln Platz haben, zeichnet er
+    // ohne Lücken (`ohne_luecken` in `plane_guest`), dann stört auch kein Schwebungsmuster.
+    let automatik = if e.schalter("strahl.zeilenverdopplung") || flaechen_hoehe >= 480.0 * MIN_PIXEL_JE_ZEILE { 480 } else { 240 };
     let zeilen = match wunsch {
         0 if eingang.1 > AUTOMATIK_SCHWELLE => automatik,
         0 => return None,
@@ -165,6 +167,8 @@ pub struct Kontext {
     /// Material der Szene (`shader/eigen/flaeche/roehre_maske.*`). Helligkeit wie bei HDR,
     /// Ausgabegamma 2,2 (passend zum sRGB-Lesen der Textur).
     pub flaeche_modus: bool,
+    /// Die Vorstufe hat die Zeilen verdoppelt (`strahl.zeilenverdopplung`, wenn der Platz reicht).
+    pub verdoppelt: bool,
 }
 
 /// Ergebnis der Übersetzung.
@@ -303,12 +307,22 @@ pub fn plane(e: &Einstellungen, k: &Kontext) -> Plan {
     let verdoppelt = e.schalter("strahl.zeilenverdopplung");
     // Verdoppelte Zeilen sind kein Zeilensprung (sonst hielte guest 448 Zeilen für 480i)
     p.push(("vga_mode", if verdoppelt { 1.0 } else { 0.0 }));
+    // Unterhalb von `inter` Zeilen verdoppelt guest im VGA-Betrieb selbst. Verdoppeln darf nur
+    // die Vorstufe, denn nur sie prüft den Platz: Bei 1080p kamen sonst 480 Zeilen zu je 2 px
+    // heraus (Schlieren bis 4,5 % in glatten Flächen).
+    p.push(("inter", if verdoppelt { 0.0 } else { 375.0 }));
+    // Reicht der Platz nicht, zeichnet der Monitor ohne Lücken: 480 dichte Zeilen sieht man auf
+    // 1080 Bildpunkten nicht einzeln, und 240 grobe Zeilen hatte ein 31-kHz-Monitor nie.
+    let eng = |pixel: f64| (k.flaeche.1 as f64) < pixel * k.eingang.1 as f64;
+    let ohne_luecken = verdoppelt && (eng(0.95 * MIN_PIXEL_JE_ZEILE) || (k.eingang.1 <= AUTOMATIK_SCHWELLE / 2 && !k.verdoppelt));
+    p.push(("no_scanlines", if ohne_luecken { 0.35 } else { 0.0 }));
     p.push((
         "interm",
         match e.auswahl("strahl.zeilensprung") {
             _ if verdoppelt => 0.0,
-            "aus" => 0.0,
-            "geglaettet" => 4.0,
+            // Unter 2,6 px je Zeile (480 Zeilen auf 1080p) schweben fortlaufende Zeilen
+            "aus" if !eng(2.6) => 0.0,
+            "aus" | "geglaettet" => 4.0,
             _ => 1.0,
         },
     ));
@@ -359,15 +373,16 @@ pub fn plane(e: &Einstellungen, k: &Kontext) -> Plan {
         Some(wahl)
     };
 
-    // --- Leuchtstoff
+    // --- Leuchtstoff. Die Namensliste im Shader ist gegen seine Matrizen um eins verschoben:
+    // 0 ist sRGB, EBU (0,29/0,60 für Grün) steht auf 1, SMPTE-C (0,31/0,595) auf 3
     p.push((
         "CP",
         match e.auswahl("leuchtstoff.profil") {
-            "ebu" => 0.0,
-            "p22" => 1.0,
-            "smpte_c" => 2.0,
-            "philips" => 3.0,
-            "trinitron" => 4.0,
+            "ebu" => 1.0,
+            "p22" => 2.0,
+            "smpte_c" => 3.0,
+            "philips" => 4.0,
+            "trinitron" => 5.0,
             _ => -1.0,
         },
     ));
@@ -396,12 +411,15 @@ pub fn plane(e: &Einstellungen, k: &Kontext) -> Plan {
     if k.hdr || k.flaeche_modus {
         // Dunkle Bildteile weiter anheben (formt die Mitteltöne), helle nicht: Sie würden an
         // der Grenze 1,0 abgeschnitten, und die Gesamthelligkeit stellt die Eichung ein.
-        p.push(("brightboost", z("helligkeit.ausgleich_dunkel")));
+        p.push(("brightboost", if ohne_luecken { 1.0 } else { z("helligkeit.ausgleich_dunkel") }));
         p.push(("brightboost1", 1.0));
         p.push(("post_br", 1.0));
     } else {
-        p.push(("brightboost", z("helligkeit.ausgleich_dunkel")));
-        p.push(("brightboost1", z("helligkeit.ausgleich_hell")));
+        // Der Ausgleich hebt an, was die Lücken schlucken. Ohne Lücken gemessen (Grau 40–255):
+        // damit liegt die Helligkeit wie bei 4K mit Lücken, sonst wäre sie bis 1,9-mal so hoch.
+        let (d, h) = if ohne_luecken { (0.54, 0.64) } else { (1.0, 1.0) };
+        p.push(("brightboost", d * z("helligkeit.ausgleich_dunkel")));
+        p.push(("brightboost1", h * z("helligkeit.ausgleich_hell")));
         p.push(("post_br", z("helligkeit.nachher")));
     }
     p.push(("gamma_out", if k.flaeche_modus { 2.2 } else { z("helligkeit.gamma_ausgang") }));
@@ -417,7 +435,9 @@ pub fn plane(e: &Einstellungen, k: &Kontext) -> Plan {
 /// erreicht wird. Gemessen (roehre-pruefstand helligkeit, 1080p, Fleck 1,00 / 0,80):
 /// 1,32 → mit-rgb Weiß 107 %, Grau 111 %; 1,20 → 103 % / 101 %; 1,15 → 102 % / 97 %
 /// (mit-composite 100 % / 97 %). Grenzen des Prüflaufs: Weiß 95–105 %, Grau ≥ 85 %.
-const BEANS_GRUNDVERSTAERKUNG: f32 = 1.15;
+/// Seit der Maskenstärke 0,3 / 0,4 (statt voller Streifen) wird weniger abgeschnitten; 1,08
+/// trifft wieder dieselbe Helligkeit.
+const BEANS_GRUNDVERSTAERKUNG: f32 = 1.08;
 
 /// Pixel je Farbtripel, die crt-beans als Streifenmaske auf ganze Ausgabepixel legen kann.
 const BEANS_TRIADEN_PIXEL: std::ops::RangeInclusive<u32> = 2..=5;
@@ -490,6 +510,11 @@ fn plane_beans(e: &Einstellungen, k: &Kontext) -> Plan {
         Some(MaskenWahl { muster: 0, groesse: 1, pixel_je_triade: px as f64, triaden: k.flaeche.0 as f64 / px as f64 })
     };
 
+    // Die Stärke mischt der eigene Pass dahinter (crt-beans selbst kennt nur volle Stärke)
+    p.push(("roehre_maske_px", maske.as_ref().map_or(0.0, |m: &MaskenWahl| m.pixel_je_triade as f32)));
+    p.push(("roehre_maske_hell", z("maske.staerke")));
+    p.push(("roehre_maske_dunkel", z("maske.staerke_dunkel")));
+
     // --- Licht: ein gemeinsames Glühen. Standard licht.glow 0,08 → GlowAmount 0,04.
     p.push(("GlowAmount", (0.5 * z("licht.glow") + 0.05 * z("licht.bloom") + 0.03 * z("licht.halation")).clamp(0.0, 0.1)));
     p.push(("GlowSigma", (0.04 + 0.04 * z("licht.halation")).clamp(0.01, 0.1)));
@@ -559,7 +584,7 @@ mod tests {
 
     #[test]
     fn kettenwahl() {
-        let k = Kontext { eingang: (256, 224), flaeche: (1440, 1080), hdr: false, flaeche_modus: false };
+        let k = Kontext { eingang: (256, 224), flaeche: (1440, 1080), hdr: false, flaeche_modus: false, verdoppelt: false };
         let mut e = Einstellungen::voreinstellung("wohnzimmer-90er-composite").unwrap();
         assert_eq!(plane(&e, &k).kette, Kette::GuestNtsc);
         e.setze("signal.norm", roehre_modell::Wert::Auswahl("pal".into()));
@@ -588,7 +613,7 @@ mod tests {
         e.setze("allgemein.lizenz", roehre_modell::Wert::Auswahl("permissiv".into()));
         for (breite, triaden, px) in [(1440u32, 450i64, 3.0), (2880, 450, 5.0), (960, 600, 2.0)] {
             e.setze("maske.triaden", roehre_modell::Wert::Ganzzahl(triaden));
-            let k = Kontext { eingang: (256, 224), flaeche: (breite, 1080), hdr: false, flaeche_modus: false };
+            let k = Kontext { eingang: (256, 224), flaeche: (breite, 1080), hdr: false, flaeche_modus: false, verdoppelt: false };
             let m = plane(&e, &k).maske.expect("Maske");
             assert_eq!(m.pixel_je_triade, px, "{breite}/{triaden}");
         }

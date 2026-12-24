@@ -4,7 +4,7 @@
 use std::ffi::CString;
 use std::sync::OnceLock;
 
-use roehre_modell::{festwerte, katalog, voreinstellungen, Gruppe, Kosten, Lizenzmerkmal, OptionsArt, Texte};
+use roehre_modell::{festwerte, katalog, raumstimmungen, voreinstellungen, Gruppe, Kosten, Lizenzmerkmal, OptionsArt, Texte};
 use serde_json::{json, Value};
 
 fn texte(t: &Texte) -> Value {
@@ -58,12 +58,21 @@ fn bauen() -> Value {
             })
         })
         .collect();
+    let stimmungen: Vec<Value> = raumstimmungen()
+        .iter()
+        .map(|s| {
+            let werte: serde_json::Map<String, Value> =
+                s.werte().map(|(k, w)| (k.to_string(), serde_json::to_value(&w).expect("Wert darstellbar"))).collect();
+            json!({ "schluessel": s.schluessel, "name": texte(&s.name), "beschreibung": texte(&s.beschreibung), "werte": werte })
+        })
+        .collect();
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         "einstellungsversion": roehre_modell::AKTUELLE_VERSION,
         "gruppen": gruppen,
         "optionen": optionen,
         "voreinstellungen": vor,
+        "raumstimmungen": stimmungen,
     })
 }
 
@@ -81,5 +90,8 @@ mod tests {
         let naehe = v["optionen"].as_array().unwrap().iter().find(|o| o["schluessel"] == "raum.naehe").unwrap();
         assert_eq!(naehe["festwerte"].as_array().unwrap().len(), 4);
         assert!(v["voreinstellungen"].as_array().unwrap().len() >= 10);
+        let regen = v["raumstimmungen"].as_array().unwrap().iter().find(|s| s["schluessel"] == "regenabend").unwrap();
+        assert_eq!(regen["werte"]["raum.wetter"], "regen");
+        assert_eq!(regen["werte"]["raum.kerze"], true);
     }
 }

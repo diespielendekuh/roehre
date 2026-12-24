@@ -7,6 +7,7 @@
 //! Der Stil zielt auf die späte PS2-Zeit: wenige Polygone, aber dichte, handgemachte
 //! Materialien mit Alterung (Flecken, Abnutzung, Staub).
 
+use crate::gpu::{Stufen, stufen};
 use crate::rauschen::{fbm, wert, zufall};
 
 /// Kantenlänge der Materialtexturen. 256 wie zur PS2-Zeit; der Raum zeigt sie ohne
@@ -76,9 +77,28 @@ pub enum Material {
     KnopfGruen,
     KnopfGelb,
     KnopfRot,
+    // ---- ab hier nur in der Szene `herbst`
+    /// Rinde von Ahorn und altem Baum (längsrissig)
+    Baumrinde,
+    Birkenrinde,
+    /// Herbstlaub: Farbe steht je Blatt in der Ecke, die Ebene bleibt ein ruhiger Grundton
+    Laub,
+    /// Rasen, Weg und Laubstreu; der Shader mischt nach der Weltlage
+    Herbstboden,
+    LaterneGlas,
+    /// Fensterscheibe: zeigt das Bild des Außenpasses mit Tropfen, Beschlag und Spiegelung
+    Scheibe,
+    Wachs,
+    Herbstteppich,
+    Herbstvorhang,
+    Trockenfrucht,
+    /// Vier kachelbare Rauschbilder (kein Material): grob, fein, Zellen, Streifen
+    Rauschen,
 }
 
-pub const ANZAHL: u32 = Material::KnopfRot as u32 + 1;
+/// Ebenen, die die klassische Szene lädt.
+pub const ANZAHL_KLASSISCH: u32 = Material::KnopfRot as u32 + 1;
+pub const ANZAHL: u32 = Material::Rauschen as u32 + 1;
 
 /// Alle Materialien in Ebenen-Reihenfolge.
 pub const ALLE: [Material; ANZAHL as usize] = {
@@ -90,6 +110,8 @@ pub const ALLE: [Material; ANZAHL as usize] = {
         Triebhuelle, Rinde, Buecher, Videorekorder, Blende, Beschriftung, Skala, Knopf, Kanalskala, LedGruen,
         Wolken, Parkboden, Baumkulisse, Ferne, Laterne, Auto, Heizlack, Taste, Parkholz, Parkeisen,
         KonsoleAnthrazit, KnopfBlau, KnopfGruen, KnopfGelb, KnopfRot,
+        Baumrinde, Birkenrinde, Laub, Herbstboden, LaterneGlas, Scheibe, Wachs, Herbstteppich, Herbstvorhang,
+        Trockenfrucht, Rauschen,
     ]
 };
 
@@ -336,6 +358,73 @@ fn eiche(a: f32, b: f32, saat: u32, ringe: f32) -> ([f32; 3], f32, f32) {
     // Relief flach halten: geöltes Holz ist fast glatt, starke Poren glitzern als Einzelpixel
     let hoehe = 0.55 + 0.04 * spaet - 0.10 * poren - 0.04 * faser - 0.15 * ast;
     (c, hoehe, 0.48 + 0.2 * poren + 0.08 * spaet)
+}
+
+/// Gedeckter Orientteppich: Weinrot, Nachtblau, Sand und Rost; Hauptborte zwischen zwei schmalen
+/// Borten, im Feld versetzte Rauten mit Haken, in der Mitte ein gestuftes Medaillon. Alles in
+/// Knoten gerechnet (170 × 118), damit die Kanten die Treppen eines geknüpften Teppichs haben.
+fn herbstteppich(u: f32, v: f32) -> ([f32; 4], [f32; 4]) {
+    const ROT: [f32; 3] = [0.082, 0.018, 0.016];
+    const BLAU: [f32; 3] = [0.018, 0.022, 0.040];
+    const SAND: [f32; 3] = [0.205, 0.150, 0.088];
+    const ROST: [f32; 3] = [0.150, 0.052, 0.018];
+    const OLIV: [f32; 3] = [0.050, 0.052, 0.028];
+    let (nx, ny) = (170.0f32, 118.0f32);
+    let (kx, ky) = ((u * nx).floor(), (v * ny).floor());
+    // Abstand zum Rand in Knoten und Lage im Feld, spiegelgleich
+    let (ax, ay) = (kx.min(nx - 1.0 - kx), ky.min(ny - 1.0 - ky));
+    let rand = ax.min(ay);
+    let laengs = if ay < ax { kx - (nx - 1.0) / 2.0 } else { ky - (ny - 1.0) / 2.0 };
+    let (mx, my) = ((kx - (nx - 1.0) / 2.0).abs(), (ky - (ny - 1.0) / 2.0).abs());
+    let mut c;
+    if rand < 2.0 {
+        c = BLAU;
+    } else if rand < 5.0 {
+        c = if (laengs.abs() + rand) as i32 % 4 < 2 { SAND } else { ROST };
+    } else if rand < 6.0 {
+        c = BLAU;
+    } else if rand < 17.0 {
+        // Hauptborte: Sterne im Wechsel mit Ranken
+        c = BLAU;
+        let p = (laengs.abs() + 9.0) % 18.0 - 9.0;
+        let q = rand - 11.5;
+        let r = p.abs() + q.abs();
+        if r < 5.0 { c = ROT; }
+        if r < 3.0 { c = SAND; }
+        if r < 1.2 { c = ROST; }
+        if p.abs() > 6.5 && q.abs() < 2.0 { c = OLIV; }
+    } else if rand < 18.0 {
+        c = SAND;
+    } else if rand < 21.0 {
+        c = if (laengs.abs() as i32 + rand as i32) % 3 == 0 { SAND } else { ROST };
+    } else {
+        c = ROT;
+        // versetzte Rauten im Feld
+        let (zx, zy) = (mx % 16.0 - 8.0, my % 16.0 - 8.0);
+        let versatz = ((mx / 16.0) as i32 + (my / 16.0) as i32) % 2 == 0;
+        let r = zx.abs() + zy.abs();
+        if r < 6.0 { c = if versatz { BLAU } else { ROST }; }
+        if r < 4.0 { c = if versatz { ROST } else { SAND }; }
+        if r < 2.0 { c = if versatz { SAND } else { BLAU }; }
+        // Medaillon: gestufte Raute, Stufen von zwei Knoten
+        let m = ((mx / 2.0).floor() * 2.0) * 0.72 + (my / 2.0).floor() * 2.0;
+        if m < 33.0 { c = SAND; }
+        if m < 31.0 { c = BLAU; }
+        if m < 21.0 { c = if ((mx + my) as i32) % 7 < 2 { ROST } else { BLAU }; }
+        if m < 18.0 { c = ROST; }
+        if m < 15.0 { c = ROT; }
+        if m < 8.0 { c = SAND; }
+        if m < 5.0 { c = BLAU; }
+    }
+    // Abrasch (Farbschwankung je Knotenreihe), begangene Mitte, Flor
+    let abrasch = 0.86 + 0.24 * wert(3.5, v * 26.0, 26, 541);
+    let begangen = glatt(0.45, 0.8, fbm(u, v, 3, 4, 542));
+    c = mische(mal(c, abrasch), [0.10, 0.075, 0.055], 0.22 * begangen);
+    let (fx, fy) = ((u * nx).fract() - 0.5, (v * ny).fract() - 0.5);
+    let knoten = 1.0 - 0.55 * (fx * fx + fy * fy) * 2.0;
+    let flor = wert(u * 256.0, v * 256.0, 256, 543);
+    c = mal(c, knoten * (0.82 + 0.34 * flor));
+    ([c[0], c[1], c[2], 1.0], [0.5 * flor + 0.5 * knoten, 1.0, 0.0, 0.0])
 }
 
 /// Farbe (linear, Alpha) und Eigenschaften (Höhe, Rauheit, Metall, Leuchten) bei (u, v).
@@ -845,6 +934,65 @@ fn texel(m: Material, u: f32, v: f32) -> ([f32; 4], [f32; 4]) {
         KnopfGelb => ([0.55, 0.40, 0.03, 1.0], [0.5, 0.3, 0.0, 0.0]),
         KnopfRot => ([0.45, 0.03, 0.02, 1.0], [0.5, 0.3, 0.0, 0.0]),
         Bildroehre => ([0.0, 0.0, 0.0, 1.0], [0.5, 0.05, 0.0, 0.0]),
+        Baumrinde => {
+            // Längsrisse, die sich verzweigen, dazwischen Platten; Moos auf einer Seite
+            let zug = fbm(u * 2.0, v, 6, 4, 511) * 1.6;
+            let riss = ((u * 14.0 + zug * 2.2).fract() - 0.5).abs() * 2.0;
+            let quer = glatt(0.72, 0.80, wert(u * 14.0, v * 22.0, 14, 512));
+            let tief = glatt(0.0, 0.35, riss) * (1.0 - 0.5 * quer);
+            let mut c = mische([0.020, 0.016, 0.013], [0.095, 0.078, 0.062], tief * (0.6 + 0.4 * fbm(u, v, 16, 3, 513)));
+            let moos = glatt(0.55, 0.75, fbm(u, v * 0.7, 4, 4, 514)) * glatt(0.2, 0.6, tief);
+            c = mische(c, [0.045, 0.060, 0.022], moos * 0.5);
+            ([c[0], c[1], c[2], 1.0], [tief, 0.92, 0.0, 0.0])
+        }
+        Birkenrinde => {
+            // Weißgraue Rinde mit waagerechten Lentizellen und dunklen, aufgeplatzten Stellen
+            let ton = fbm(u, v * 2.0, 4, 4, 521);
+            let mut c = mische([0.30, 0.285, 0.25], [0.46, 0.45, 0.42], ton);
+            let striche = glatt(0.74, 0.82, wert(u * 5.0, v * 46.0, 230, 522)) * glatt(0.35, 0.55, wert(u * 9.0, v * 9.0, 9, 523));
+            c = mische(c, [0.05, 0.042, 0.036], striche * 0.85);
+            let platz = glatt(0.66, 0.74, fbm(u * 1.0, v * 1.0, 5, 4, 524));
+            c = mische(c, [0.035, 0.030, 0.026], platz * 0.9);
+            ([c[0], c[1], c[2], 1.0], [0.6 - 0.3 * platz - 0.2 * striche, 0.75, 0.0, 0.0])
+        }
+        Laub => ([0.72, 0.72, 0.72, 1.0], [0.5, 0.75, 0.0, 0.0]),
+        Herbstboden => ([0.05, 0.05, 0.03, 1.0], [0.5, 1.0, 0.0, 0.0]),
+        LaterneGlas => ([1.0, 0.72, 0.40, 1.0], [0.5, 0.2, 0.0, 1.0]),
+        Scheibe => ([0.02, 0.025, 0.025, 1.0], [0.5, 0.05, 0.0, 0.0]),
+        Wachs => {
+            let n = fbm(u * 2.0, v, 6, 3, 531);
+            let c = mal([0.58, 0.47, 0.30], 0.92 + 0.12 * n);
+            ([c[0], c[1], c[2], 1.0], [n, 0.42, 0.0, 0.0])
+        }
+        Herbstteppich => herbstteppich(u, v),
+        Herbstvorhang => {
+            // Schwerer Samt in dunklem Weinrot: feiner Flor, ausgeblichen in Streifen
+            let faden = wert(u * 256.0, v * 96.0, 256, 551);
+            let flor = fbm(u * 2.0, v * 0.5, 12, 4, 552);
+            let c = mal(mische([0.105, 0.016, 0.018], [0.150, 0.030, 0.026], flor), 0.80 + 0.30 * faden);
+            ([c[0], c[1], c[2], 1.0], [0.4 + 0.3 * faden + 0.3 * flor, 0.88, 0.0, 0.0])
+        }
+        Trockenfrucht => {
+            let rippe = ((u * 7.0).fract() - 0.5).abs() * 2.0;
+            let c = mische([0.30, 0.095, 0.020], [0.17, 0.055, 0.018], rippe);
+            ([c[0], c[1], c[2], 1.0], [1.0 - rippe, 0.65, 0.0, 0.0])
+        }
+        Rauschen => {
+            let grob = fbm(u, v, 4, 6, 561);
+            let fein = fbm(u, v, 32, 3, 562);
+            // Zellen: Abstand zum nächsten Punkt eines verzerrten Gitters
+            let (gx, gy) = (u * 24.0, v * 24.0);
+            let mut d = 9.0f32;
+            for j in -1..=1 {
+                for i in -1..=1 {
+                    let (cx, cy) = (gx.floor() as i32 + i, gy.floor() as i32 + j);
+                    let k = cx.rem_euclid(24) * 57 + cy.rem_euclid(24);
+                    let (px, py) = (cx as f32 + zufall(k, 563), cy as f32 + zufall(k, 564));
+                    d = d.min(((gx - px).powi(2) + (gy - py).powi(2)).sqrt());
+                }
+            }
+            ([grob, fein, d.min(1.0), fbm(u, v * 0.25, 48, 2, 565)], [0.5, 1.0, 0.0, 0.0])
+        }
     }
 }
 
@@ -854,28 +1002,65 @@ fn zu_srgb(c: f32) -> u8 {
     (s * 255.0 + 0.5) as u8
 }
 
-/// Erzeugt alle Ebenen: (Farbe sRGB+Alpha, Eigenschaften) je Material, parallel.
-pub fn erzeugen() -> Vec<(Vec<u8>, Vec<u8>)> {
-    let materialien: Vec<Material> = ALLE.to_vec();
+/// Zeilen ohne eigenen Alphaschnitt: Rauschbilder tragen im vierten Kanal Daten.
+fn ebene(m: Material, groesse: u32) -> (Vec<u8>, Vec<u8>) {
+    let n = (groesse * groesse) as usize;
+    let (mut farbe, mut eig) = (Vec::with_capacity(n * 4), Vec::with_capacity(n * 4));
+    for y in 0..groesse {
+        for x in 0..groesse {
+            let (u, v) = ((x as f32 + 0.5) / groesse as f32, (y as f32 + 0.5) / groesse as f32);
+            let (f, e) = texel(m, u, v);
+            farbe.extend_from_slice(&[zu_srgb(f[0]), zu_srgb(f[1]), zu_srgb(f[2]), (f[3].clamp(0.0, 1.0) * 255.0) as u8]);
+            eig.extend(e.iter().map(|x| (x.clamp(0.0, 1.0) * 255.0) as u8));
+        }
+    }
+    (farbe, eig)
+}
+
+/// Erzeugt die Ebenen der Liste in der Kantenlänge `groesse`: (Farbe sRGB+Alpha, Eigenschaften)
+/// je Material, auf allen Kernen.
+pub fn erzeugen_fuer(liste: &[Material], groesse: u32) -> Vec<(Vec<u8>, Vec<u8>)> {
+    je_ebene(liste, groesse, false, |e| e)
+}
+
+/// Wie `erzeugen_fuer`, dazu alle Mip-Stufen. `nebenher`: im Hintergrund eines laufenden Spiels
+/// (nachrangig, zwei Kerne bleiben frei).
+pub(crate) fn erzeugen_mit_stufen(liste: &[Material], groesse: u32, nebenher: bool) -> Vec<(Stufen, Stufen)> {
+    je_ebene(liste, groesse, nebenher, |(f, e)| (stufen(f, true), stufen(e, false)))
+}
+
+fn je_ebene<T: Send>(liste: &[Material], groesse: u32, nebenher: bool, danach: impl Fn((Vec<u8>, Vec<u8>)) -> T + Sync) -> Vec<T> {
+    let naechste = std::sync::atomic::AtomicUsize::new(0);
+    let fertig: Vec<std::sync::Mutex<Option<T>>> = liste.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let alle = std::thread::available_parallelism().map_or(4, |k| k.get());
+    let kerne = if nebenher { alle.saturating_sub(2).max(1) } else { alle };
     std::thread::scope(|s| {
-        let griffe: Vec<_> = materialien
-            .iter()
-            .map(|&m| {
-                s.spawn(move || {
-                    let n = (GROESSE * GROESSE) as usize;
-                    let (mut farbe, mut eig) = (Vec::with_capacity(n * 4), Vec::with_capacity(n * 4));
-                    for y in 0..GROESSE {
-                        for x in 0..GROESSE {
-                            let (u, v) = ((x as f32 + 0.5) / GROESSE as f32, (y as f32 + 0.5) / GROESSE as f32);
-                            let (f, e) = texel(m, u, v);
-                            farbe.extend_from_slice(&[zu_srgb(f[0]), zu_srgb(f[1]), zu_srgb(f[2]), (f[3].clamp(0.0, 1.0) * 255.0) as u8]);
-                            eig.extend(e.iter().map(|x| (x.clamp(0.0, 1.0) * 255.0) as u8));
-                        }
-                    }
-                    (farbe, eig)
-                })
-            })
-            .collect();
-        griffe.into_iter().map(|g| g.join().expect("Texturthread")).collect()
-    })
+        for _ in 0..kerne.min(liste.len()) {
+            s.spawn(|| {
+                if nebenher {
+                    crate::gpu::nachrangig();
+                }
+                loop {
+                    let i = naechste.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(&m) = liste.get(i) else { break };
+                    *fertig[i].lock().expect("nur ein Faden je Ebene") = Some(danach(ebene(m, groesse)));
+                }
+            });
+        }
+    });
+    fertig.into_iter().map(|m| m.into_inner().expect("fertig").expect("jede Ebene gerechnet")).collect()
+}
+
+/// Mittlere Farbe (linear) einer Ebene, für das zurückgeworfene Licht.
+pub fn mittel(farbe: &[u8]) -> [f32; 3] {
+    let mut s = [0.0f64; 3];
+    let mut g = 0.0f64;
+    for p in farbe.chunks(4 * 7) {
+        let a = p[3] as f64 / 255.0;
+        for k in 0..3 {
+            s[k] += crate::gpu::zu_linear(p[k]) as f64 * a;
+        }
+        g += a;
+    }
+    s.map(|x| (x / g.max(1e-6)) as f32)
 }

@@ -115,6 +115,8 @@ int main(int argc, char **argv) {
             PRUEFE(schlange->Signal(zaun, bereit));
 
             ROEHRE(roehre_austausch_zeichnen(a, modus, 3.0f));
+            /* Der Raum entsteht nebenher; hier zählt das Bild, also einmal auf ihn warten */
+            if (modus == 1 && bild == 0) ROEHRE(roehre_austausch_warten(a));
 
             PRUEFE(schlange->Wait(zaun, fertig));
             /* Nach dem ersten Bild steht ZIEL im Lesezustand (roehre hat es dorthin gebracht) */

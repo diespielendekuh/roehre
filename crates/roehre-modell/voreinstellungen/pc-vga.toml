@@ -1,7 +1,7 @@
 # Voreinstellung „PC-Röhrenmonitor (VGA)“
 # 31-kHz-Monitor: Bilder mit 240 Zeilen werden zeilenverdoppelt (480 dichte Zeilen), feine
 # Lochmaske, kaum Licht im Glas, fast flache Röhre, neutrale Farben.
-version = 1
+version = 2
 
 [meta]
 name = "PC-Röhrenmonitor (VGA)"

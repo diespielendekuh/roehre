@@ -1,7 +1,7 @@
 # Voreinstellung „Profi-Monitor BVM“
 # Broadcast-Referenzmonitor: sehr feine Streifenmaske (800–1000 Fernsehzeilen), harte,
 # schmale Zeilen mit tiefen Lücken, kein Glühen, flach.
-version = 1
+version = 2
 
 [meta]
 name = "Profi-Monitor BVM"

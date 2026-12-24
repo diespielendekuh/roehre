@@ -170,10 +170,10 @@ Menüs der Spiele, mit Name, Beschreibung, Gruppe, Grenzen, Vorschaubild-Pfad).
 Jede Option hat: Schlüssel (`maske.typ`), Typ (Zahl/Ganzzahl/Auswahl/Schalter/Farbe), Grenzen,
 Schrittweite, Standard, Gruppe, Name und Beschreibung (de, en), Abhängigkeit
 („nur sichtbar bei Signal = Composite“), Leistungskosten (grob), Vorschaubild-Pfad.
-Dateien tragen `version = 1`; ältere Versionen werden beim Laden migriert.
+Dateien tragen `version = 2`; ältere Versionen werden beim Laden migriert.
 
 ```toml
-version = 1
+version = 2
 basis = "wohnzimmer-90er-composite"   # erbt von einer Voreinstellung, überschreibt nur Abweichungen
 
 [signal]
