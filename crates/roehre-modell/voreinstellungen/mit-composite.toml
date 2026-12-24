@@ -7,7 +7,7 @@ version = 2
 name = "Wohnzimmer-Fernseher Composite (nur MIT)"
 beschreibung = "Röhre ohne GPL-Shader (crt-beans) am Cinch-Kabel: weiche, ausblutende Farbe, weichere Zeilen. Ohne Regenbogen und Farbsäume, flaches Glas."
 name_en = "Living-room TV composite (MIT only)"
-beschreibung_en = "CRT without GPL shaders (crt-beans) on the RCA cable: soft, bleeding colour, softer lines. No rainbows or fringes, flat glass."
+beschreibung_en = "CRT without GPL shaders (crt-beans) on the RCA cable: soft, bleeding color, softer lines. No rainbows or fringes, flat glass."
 lizenz = "permissiv"
 
 [allgemein]
