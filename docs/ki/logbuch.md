@@ -2,6 +2,12 @@
 
 Neue Einträge **oben**. Je Eintrag: Datum, wer (Projekt bzw. KI), was, warum, was ungeprüft ist.
 
+## 2026-12-24 · Website (KI des Projekts) · Englische Texte in amerikanischer Schreibweise
+- Hinweis aus Ghost Return: Der Katalog schrieb britisch („Centre“, „colour“), die Spiele schreiben
+  amerikanisch. Alle englischen Texte umgestellt, Schlüssel und deutsche Texte sind gleich.
+- Der Satz „Das Spiel wählt die passende vor“ bei `raum.konsole` stimmte nicht mehr und ist weg.
+- Geprüft: Tests und Prüflauf. Am Bild ändert sich nichts.
+
 ## 2026-12-24 · Website (KI des Projekts) · Neue Raumszene »herbst«, Raumstimmungen, Filter geprüft
 - Wunsch des Anwenders: Die 3D-Szene soll „richtig geil“ aussehen, atmosphärisch und fast ein
   bisschen melancholisch wie ein Gang durch den herbstlichen Wald, keine Gummibärchenwelt; mit

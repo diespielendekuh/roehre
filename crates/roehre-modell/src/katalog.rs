@@ -71,7 +71,7 @@ impl Gruppe {
             Gruppe::Signal => Texte::de_en("Signal", "Signal"),
             Gruppe::Strahl => Texte::de_en("Strahl und Zeilen", "Beam and scanlines"),
             Gruppe::Maske => Texte::de_en("Maske", "Mask"),
-            Gruppe::Leuchtstoff => Texte::de_en("Leuchtstoff und Farbe", "Phosphor and colour"),
+            Gruppe::Leuchtstoff => Texte::de_en("Leuchtstoff und Farbe", "Phosphor and color"),
             Gruppe::Licht => Texte::de_en("Licht im Glas", "Light in the glass"),
             Gruppe::Geometrie => Texte::de_en("Geometrie", "Geometry"),
             Gruppe::Helligkeit => Texte::de_en("Helligkeit", "Brightness"),
@@ -180,7 +180,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         name: Texte::de_en("Röhren-Shader", "CRT shader"),
         beschreibung: Texte::de_en(
             "Welche Shaderkette die Röhre rechnet. „Volle Auswahl“ ist crt-guest-advanced (GPL-2.0): alle Optionen wirken. „Nur MIT“ ist crt-beans (MIT-Lizenz) für Spiele, die keine GPL-Shader ausliefern dürfen: schöne Zeilen und Maske, aber kein gewölbtes Glas, keine Ecken und Vignette, keine Farbsäume oder Regenbogen bei Composite (nur weichere Farbe), keine Konvergenzfehler, kein Nachleuchten, kein Helligkeitsausgleich und keine Maskenstärke. Fehlt der GPL-Ordner, rechnet roehre automatisch mit „Nur MIT“.",
-            "Which shader chain renders the CRT. “Full choice” is crt-guest-advanced (GPL-2.0): every option works. “MIT only” is crt-beans (MIT licence) for games that must not ship GPL shaders: fine scanlines and mask, but no curved glass, no corners or vignette, no colour fringes or rainbows on composite (only softer colour), no convergence errors, no afterglow, no brightness compensation and no mask strength. If the GPL folder is missing, roehre automatically uses “MIT only”.",
+            "Which shader chain renders the CRT. “Full choice” is crt-guest-advanced (GPL-2.0): every option works. “MIT only” is crt-beans (MIT licence) for games that must not ship GPL shaders: fine scanlines and mask, but no curved glass, no corners or vignette, no color fringes or rainbows on composite (only softer color), no convergence errors, no afterglow, no brightness compensation and no mask strength. If the GPL folder is missing, roehre automatically uses “MIT only”.",
         ),
         art: OptionsArt::Auswahl {
             werte: &[
@@ -197,7 +197,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "signal.art",
         gruppe: Gruppe::Signal,
         name: Texte::de_en("Anschluss", "Connection"),
-        beschreibung: Texte::de_en("Wie das Bild zum Fernseher kommt. RGB ist am saubersten, Composite und Antenne mischen Helligkeit und Farbe in ein Signal und erzeugen Farbsäume und Kantenflimmern.", "How the picture gets to the TV. RGB is the cleanest; composite and RF mix brightness and colour into one signal and produce colour fringes and edge shimmer."),
+        beschreibung: Texte::de_en("Wie das Bild zum Fernseher kommt. RGB ist am saubersten, Composite und Antenne mischen Helligkeit und Farbe in ein Signal und erzeugen Farbsäume und Kantenflimmern.", "How the picture gets to the TV. RGB is the cleanest; composite and RF mix brightness and color into one signal and produce color fringes and edge shimmer."),
         art: OptionsArt::Auswahl {
             werte: &[
                 ("rgb", Texte::de_en("RGB (Scart, Komponente)", "RGB (SCART, component)")),
@@ -214,7 +214,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "signal.norm",
         gruppe: Gruppe::Signal,
         name: Texte::de_en("Fernsehnorm", "TV standard"),
-        beschreibung: Texte::de_en("NTSC (Japan, USA) zeigt bei Composite wandernde Kantenmuster (Dot-Crawl). PAL (Europa) mittelt die Farbe über zwei Zeilen und wirkt dadurch ruhiger, aber farblich weicher.", "NTSC (Japan, USA) shows crawling edge patterns on composite (dot crawl). PAL (Europe) averages colour over two lines and looks calmer but softer in colour."),
+        beschreibung: Texte::de_en("NTSC (Japan, USA) zeigt bei Composite wandernde Kantenmuster (Dot-Crawl). PAL (Europa) mittelt die Farbe über zwei Zeilen und wirkt dadurch ruhiger, aber farblich weicher.", "NTSC (Japan, USA) shows crawling edge patterns on composite (dot crawl). PAL (Europe) averages color over two lines and looks calmer but softer in color."),
         art: OptionsArt::Auswahl {
             werte: &[("ntsc", Texte::de_en("NTSC", "NTSC")), ("pal", Texte::de_en("PAL", "PAL"))],
             standard: "ntsc",
@@ -225,8 +225,8 @@ static KATALOG: &[OptionBeschreibung] = &[
     OptionBeschreibung {
         schluessel: "signal.artefakte",
         gruppe: Gruppe::Signal,
-        name: Texte::de_en("Farbartefakte", "Colour artifacts"),
-        beschreibung: Texte::de_en("Stärke der Regenbogen- und Musterbildung an feinen Details, wenn Helligkeit als Farbe missverstanden wird.", "Strength of rainbow and pattern artefacts on fine detail, when brightness is mistaken for colour."),
+        name: Texte::de_en("Farbartefakte", "Color artifacts"),
+        beschreibung: Texte::de_en("Stärke der Regenbogen- und Musterbildung an feinen Details, wenn Helligkeit als Farbe missverstanden wird.", "Strength of rainbow and pattern artifacts on fine detail, when brightness is mistaken for color."),
         art: zahl(0.0, 3.0, 0.1, 1.0),
         kosten: Kosten::Keine,
         wirkt_wenn: NICHT_RGB,
@@ -234,8 +234,8 @@ static KATALOG: &[OptionBeschreibung] = &[
     OptionBeschreibung {
         schluessel: "signal.farbsaum",
         gruppe: Gruppe::Signal,
-        name: Texte::de_en("Farbsäume", "Colour fringing"),
-        beschreibung: Texte::de_en("Farbe, die an Kanten in die Nachbarschaft ausläuft.", "Colour bleeding from edges into the neighbourhood."),
+        name: Texte::de_en("Farbsäume", "Color fringing"),
+        beschreibung: Texte::de_en("Farbe, die an Kanten in die Nachbarschaft ausläuft.", "Color bleeding from edges into the neighborhood."),
         art: zahl(0.0, 3.0, 0.1, 1.0),
         kosten: Kosten::Keine,
         wirkt_wenn: NICHT_RGB,
@@ -244,7 +244,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "signal.saettigung",
         gruppe: Gruppe::Signal,
         name: Texte::de_en("Farbsättigung des Signals", "Signal saturation"),
-        beschreibung: Texte::de_en("Farbstärke nach dem Dekodieren des Signals.", "Colour strength after decoding the signal."),
+        beschreibung: Texte::de_en("Farbstärke nach dem Dekodieren des Signals.", "Color strength after decoding the signal."),
         art: zahl(0.0, 2.0, 0.01, 1.0),
         kosten: Kosten::Keine,
         wirkt_wenn: NICHT_RGB,
@@ -253,7 +253,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "signal.bandbreite",
         gruppe: Gruppe::Signal,
         name: Texte::de_en("Bandbreite des Signals", "Signal bandwidth"),
-        beschreibung: Texte::de_en("Wie viel Feinzeichnung das Signal trägt. 1,0 entspricht dem Signal einer Konsole am Fernseher; höhere Werte machen kleine Schrift lesbarer, Farbsäume und Regenbogen bleiben.", "How much fine detail the signal carries. 1.0 matches a console on a TV; higher values make small text more readable, colour fringes and rainbows remain."),
+        beschreibung: Texte::de_en("Wie viel Feinzeichnung das Signal trägt. 1,0 entspricht dem Signal einer Konsole am Fernseher; höhere Werte machen kleine Schrift lesbarer, Farbsäume und Regenbogen bleiben.", "How much fine detail the signal carries. 1.0 matches a console on a TV; higher values make small text more readable, color fringes and rainbows remain."),
         art: zahl(0.5, 2.0, 0.05, 1.0),
         kosten: Kosten::Keine,
         wirkt_wenn: NICHT_RGB,
@@ -299,7 +299,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "strahl.zeilenfarbe",
         gruppe: Gruppe::Strahl,
         name: Texte::de_en("Farbsättigung der Zeilenränder", "Scanline edge saturation"),
-        beschreibung: Texte::de_en("Wie kräftig die Farbe zum Rand jeder Zeile wird.", "How strong the colour becomes towards the edge of each line."),
+        beschreibung: Texte::de_en("Wie kräftig die Farbe zum Rand jeder Zeile wird.", "How strong the color becomes towards the edge of each line."),
         art: zahl(0.0, 3.0, 0.1, 0.5),
         kosten: Kosten::Keine,
         wirkt_wenn: None,
@@ -378,7 +378,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "strahl.konvergenz_rand",
         gruppe: Gruppe::Strahl,
         name: Texte::de_en("Konvergenzfehler zum Rand", "Convergence error towards edges"),
-        beschreibung: Texte::de_en("0 heißt: überall gleich. Höhere Werte lassen den Fehler zur Mitte hin verschwinden und zum Rand wachsen, wie bei einer echten Röhre.", "0 means the same everywhere. Higher values make the error vanish towards the centre and grow towards the edge, as on a real CRT."),
+        beschreibung: Texte::de_en("0 heißt: überall gleich. Höhere Werte lassen den Fehler zur Mitte hin verschwinden und zum Rand wachsen, wie bei einer echten Röhre.", "0 means the same everywhere. Higher values make the error vanish towards the center and grow towards the edge, as on a real CRT."),
         art: zahl(0.0, 0.75, 0.05, 0.0),
         kosten: Kosten::Keine,
         wirkt_wenn: None,
@@ -414,7 +414,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "maske.staerke_dunkel",
         gruppe: Gruppe::Maske,
         name: Texte::de_en("Maskenstärke dunkel", "Mask strength (dark)"),
-        beschreibung: Texte::de_en("Wie deutlich die Maske in dunklen Bildteilen zu sehen ist. Gleich der Stärke für helle Bildteile heißt: Die Maske lässt bei jeder Helligkeit gleich viel Licht durch, wie eine echte Maske. Höhere Werte machen dunkle und mittlere Töne deutlich dunkler (gemessen: 40-%-Grau von 88 % auf 64 % des sauberen Bildes bei 1,1).", "How visible the mask is in dark areas. Equal to the strength for bright areas means the mask lets through the same share of light at every brightness, like a real mask. Higher values make dark and mid tones much darker (measured: 40 % grey drops from 88 % to 64 % of the clean picture at 1.1)."),
+        beschreibung: Texte::de_en("Wie deutlich die Maske in dunklen Bildteilen zu sehen ist. Gleich der Stärke für helle Bildteile heißt: Die Maske lässt bei jeder Helligkeit gleich viel Licht durch, wie eine echte Maske. Höhere Werte machen dunkle und mittlere Töne deutlich dunkler (gemessen: 40-%-Grau von 88 % auf 64 % des sauberen Bildes bei 1,1).", "How visible the mask is in dark areas. Equal to the strength for bright areas means the mask lets through the same share of light at every brightness, like a real mask. Higher values make dark and mid tones much darker (measured: 40 % gray drops from 88 % to 64 % of the clean picture at 1.1)."),
         art: zahl(0.0, 1.5, 0.05, 0.4),
         kosten: Kosten::Keine,
         wirkt_wenn: MIT_MASKE,
@@ -423,7 +423,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "maske.triaden",
         gruppe: Gruppe::Maske,
         name: Texte::de_en("Feinheit der Maske", "Mask density"),
-        beschreibung: Texte::de_en("Gewünschte Zahl der Farbtripel über die Bildbreite. Fernseher haben etwa 300 bis 500, Profi-Monitore 600 bis 1000. Die Maske wird immer auf ganze Bildschirmpixel gelegt, damit kein Moiré entsteht; der tatsächliche Wert hängt deshalb von der Fenstergröße ab.", "Desired number of colour triads across the picture width. TVs have about 300 to 500, professional monitors 600 to 1000. The mask is always aligned to whole screen pixels to avoid moiré, so the actual value depends on the window size."),
+        beschreibung: Texte::de_en("Gewünschte Zahl der Farbtripel über die Bildbreite. Fernseher haben etwa 300 bis 500, Profi-Monitore 600 bis 1000. Die Maske wird immer auf ganze Bildschirmpixel gelegt, damit kein Moiré entsteht; der tatsächliche Wert hängt deshalb von der Fenstergröße ab.", "Desired number of color triads across the picture width. TVs have about 300 to 500, professional monitors 600 to 1000. The mask is always aligned to whole screen pixels to avoid moiré, so the actual value depends on the window size."),
         art: OptionsArt::Ganzzahl { min: 150, max: 1200, standard: 450 },
         kosten: Kosten::Keine,
         wirkt_wenn: MIT_MASKE,
@@ -463,7 +463,7 @@ static KATALOG: &[OptionBeschreibung] = &[
     OptionBeschreibung {
         schluessel: "leuchtstoff.farbtemperatur",
         gruppe: Gruppe::Leuchtstoff,
-        name: Texte::de_en("Farbtemperatur", "Colour temperature"),
+        name: Texte::de_en("Farbtemperatur", "Color temperature"),
         beschreibung: Texte::de_en("Negative Werte machen das Weiß wärmer (gelblicher), positive kühler (bläulicher). Japanische Fernseher waren oft deutlich kühler eingestellt.", "Negative values make white warmer (more yellow), positive values cooler (more blue). Japanese TVs were often set noticeably cooler."),
         art: zahl_einheit(-100.0, 100.0, 5.0, 0.0, "%"),
         kosten: Kosten::Keine,
@@ -473,7 +473,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "leuchtstoff.saettigung",
         gruppe: Gruppe::Leuchtstoff,
         name: Texte::de_en("Farbsättigung", "Saturation"),
-        beschreibung: Texte::de_en("Gesamte Farbstärke des Bildes.", "Overall colour strength of the picture."),
+        beschreibung: Texte::de_en("Gesamte Farbstärke des Bildes.", "Overall color strength of the picture."),
         art: zahl(0.0, 2.0, 0.05, 1.0),
         kosten: Kosten::Keine,
         wirkt_wenn: None,
@@ -648,7 +648,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "bildformat.roehrenformat",
         gruppe: Gruppe::Bildformat,
         name: Texte::de_en("Format der Röhre", "Tube format"),
-        beschreibung: Texte::de_en("Seitenverhältnis des Glases. „Wie das Bild“ heißt: Die Röhre ist so breit wie das Bild. 16:9 entspricht einer späten Breitbild-Röhre: Ein 4:3-Bild sitzt dann mittig, links und rechts bleibt schwarzer Leuchtstoff hinter dem Glas. Sichtbar nur mit Gehäuse (mindestens „nur Glas“).", "Aspect ratio of the glass. “Like the picture” means the tube is as wide as the picture. 16:9 matches a late widescreen CRT: a 4:3 picture then sits in the centre with black phosphor behind the glass left and right. Only visible with a cabinet (at least “glass only”)."),
+        beschreibung: Texte::de_en("Seitenverhältnis des Glases. „Wie das Bild“ heißt: Die Röhre ist so breit wie das Bild. 16:9 entspricht einer späten Breitbild-Röhre: Ein 4:3-Bild sitzt dann mittig, links und rechts bleibt schwarzer Leuchtstoff hinter dem Glas. Sichtbar nur mit Gehäuse (mindestens „nur Glas“).", "Aspect ratio of the glass. “Like the picture” means the tube is as wide as the picture. 16:9 matches a late widescreen CRT: a 4:3 picture then sits in the center with black phosphor behind the glass left and right. Only visible with a cabinet (at least “glass only”)."),
         art: OptionsArt::Auswahl {
             werte: &[
                 ("wie_bild", Texte::de_en("Wie das Bild", "Like the picture")),
@@ -737,7 +737,7 @@ static KATALOG: &[OptionBeschreibung] = &[
         schluessel: "gehaeuse.umgebungslicht",
         gruppe: Gruppe::Gehaeuse,
         name: Texte::de_en("Licht des Bildes im Raum", "Screen light in the room"),
-        beschreibung: Texte::de_en("Wie stark das Bild Rahmen und Wand in seiner Farbe beleuchtet.", "How strongly the picture lights bezel and wall in its colour."),
+        beschreibung: Texte::de_en("Wie stark das Bild Rahmen und Wand in seiner Farbe beleuchtet.", "How strongly the picture lights bezel and wall in its color."),
         art: zahl(0.0, 1.0, 0.05, 0.5),
         kosten: Kosten::Gering,
         wirkt_wenn: Some(("gehaeuse.typ", &["fernseher", "monitor", "automat"])),
@@ -870,8 +870,8 @@ static KATALOG: &[OptionBeschreibung] = &[
         gruppe: Gruppe::Raum,
         name: Texte::de_en("Spielkonsole", "Game console"),
         beschreibung: Texte::de_en(
-            "Stellt eine Spielkonsole mit Controller vor den Fernseher. Es gibt nur Geräte, die es wirklich gab, in ihren echten Maßen, ohne Schriftzüge. Das Spiel wählt die passende vor.",
-            "Puts a game console with a controller in front of the TV. Only consoles that really existed, in their real dimensions, without lettering. The game preselects the matching one.",
+            "Stellt eine Spielkonsole mit Controller vor den Fernseher. Es gibt nur Geräte, die es wirklich gab, in ihren echten Maßen, ohne Schriftzüge.",
+            "Puts a game console with a controller in front of the TV. Only consoles that really existed, in their real dimensions, without lettering.",
         ),
         art: OptionsArt::Auswahl {
             werte: &[("keine", Texte::de_en("Keine", "None")), ("n64", Texte::de_en("Nintendo 64", "Nintendo 64"))],
@@ -1120,7 +1120,7 @@ pub fn festwerte(schluessel: &str) -> &'static [(&'static str, Texte, f64)] {
     ];
     static LAGE: [(&str, Texte, f64); 3] = [
         ("links", Texte::de_en("Links", "Left"), -1.0),
-        ("mitte", Texte::de_en("Mitte", "Centre"), 0.0),
+        ("mitte", Texte::de_en("Mitte", "Center"), 0.0),
         ("rechts", Texte::de_en("Rechts", "Right"), 1.0),
     ];
     match schluessel {
