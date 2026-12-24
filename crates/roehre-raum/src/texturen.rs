@@ -7,6 +7,7 @@
 //! Der Stil zielt auf die späte PS2-Zeit: wenige Polygone, aber dichte, handgemachte
 //! Materialien mit Alterung (Flecken, Abnutzung, Staub).
 
+use crate::gpu::{Stufen, stufen};
 use crate::rauschen::{fbm, wert, zufall};
 
 /// Kantenlänge der Materialtexturen. 256 wie zur PS2-Zeit; der Raum zeigt sie ohne
@@ -1019,19 +1020,35 @@ fn ebene(m: Material, groesse: u32) -> (Vec<u8>, Vec<u8>) {
 /// Erzeugt die Ebenen der Liste in der Kantenlänge `groesse`: (Farbe sRGB+Alpha, Eigenschaften)
 /// je Material, auf allen Kernen.
 pub fn erzeugen_fuer(liste: &[Material], groesse: u32) -> Vec<(Vec<u8>, Vec<u8>)> {
+    je_ebene(liste, groesse, false, |e| e)
+}
+
+/// Wie `erzeugen_fuer`, dazu alle Mip-Stufen. `nebenher`: im Hintergrund eines laufenden Spiels
+/// (nachrangig, zwei Kerne bleiben frei).
+pub(crate) fn erzeugen_mit_stufen(liste: &[Material], groesse: u32, nebenher: bool) -> Vec<(Stufen, Stufen)> {
+    je_ebene(liste, groesse, nebenher, |(f, e)| (stufen(f, true), stufen(e, false)))
+}
+
+fn je_ebene<T: Send>(liste: &[Material], groesse: u32, nebenher: bool, danach: impl Fn((Vec<u8>, Vec<u8>)) -> T + Sync) -> Vec<T> {
     let naechste = std::sync::atomic::AtomicUsize::new(0);
-    let fertig: Vec<std::sync::Mutex<(Vec<u8>, Vec<u8>)>> = liste.iter().map(|_| Default::default()).collect();
-    let kerne = std::thread::available_parallelism().map_or(4, |k| k.get());
+    let fertig: Vec<std::sync::Mutex<Option<T>>> = liste.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let alle = std::thread::available_parallelism().map_or(4, |k| k.get());
+    let kerne = if nebenher { alle.saturating_sub(2).max(1) } else { alle };
     std::thread::scope(|s| {
         for _ in 0..kerne.min(liste.len()) {
-            s.spawn(|| loop {
-                let i = naechste.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(&m) = liste.get(i) else { break };
-                *fertig[i].lock().expect("nur ein Faden je Ebene") = ebene(m, groesse);
+            s.spawn(|| {
+                if nebenher {
+                    crate::gpu::nachrangig();
+                }
+                loop {
+                    let i = naechste.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(&m) = liste.get(i) else { break };
+                    *fertig[i].lock().expect("nur ein Faden je Ebene") = Some(danach(ebene(m, groesse)));
+                }
             });
         }
     });
-    fertig.into_iter().map(|m| m.into_inner().expect("fertig")).collect()
+    fertig.into_iter().map(|m| m.into_inner().expect("fertig").expect("jede Ebene gerechnet")).collect()
 }
 
 /// Mittlere Farbe (linear) einer Ebene, für das zurückgeworfene Licht.

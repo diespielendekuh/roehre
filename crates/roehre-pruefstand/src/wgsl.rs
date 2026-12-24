@@ -788,6 +788,7 @@ fn erzeugte_vergleichen(gpu: &Gpu, shader: &std::path::Path, fehler: &mut Vec<St
                             flaeche: g,
                             hdr: false,
                             flaeche_modus: false,
+                            verdoppelt: false,
                         };
                         regler = roehre_kette::plane(&e, &k)
                             .parameter

@@ -47,7 +47,19 @@ const TEILCHEN: u32 = 10 + 220;
 struct Ergebnis {
     innen: Option<Vec<u8>>,
     aussen: Option<Vec<u8>>,
-    texturen: Option<Vec<(Vec<u8>, Vec<u8>)>>,
+    texturen: Option<Vec<(Stufen, Stufen)>>,
+}
+
+/// Die feinen Texturen (1024 statt 512). Sie kommen Ebene für Ebene auf die Grafikkarte: alles
+/// auf einmal (184 MB samt Mip-Stufen) hielt das Spiel gemessen 888 ms an.
+enum Fein {
+    /// noch nicht angefordert (Aufwand `sparsam` bleibt bei den groben)
+    Offen,
+    /// der Hintergrundfaden rechnet
+    InArbeit,
+    /// wird hochgeladen, eine Ebene je Bild
+    Laedt(Texturfelder, wgpu::Texture, std::collections::VecDeque<(u32, bool, Stufen)>),
+    Fertig,
 }
 
 struct Ziele {
@@ -145,7 +157,8 @@ pub struct Raum {
     licht_ab: Option<f32>,
     /// ohne Überblenden (nach `warte_auf_licht`)
     licht_sofort: bool,
-    wandbild: Mutex<Option<Vec<u8>>>,
+    wandbild: Mutex<Option<Stufen>>,
+    fein: Fein,
 }
 
 /// Quelltexte der drei Shader-Module (für eigene Backends übersetzbar): Zimmer, Außenwelt,
@@ -256,10 +269,10 @@ impl Raum {
             let pl = s.spawn(|| pipelines(device, &quelltexte, format));
             let n = s.spawn(|| zimmer::bauen(bildformat, konsole));
             let p = s.spawn(draussen::bauen);
-            let e = texturen::erzeugen_fuer(&texturen::ALLE, texturen::GROESSE);
+            let e = texturen::erzeugen_mit_stufen(&texturen::ALLE, texturen::GROESSE, false);
             (n.join().expect("Zimmer"), p.join().expect("Park"), e, pl.join().expect("Pipelines"))
         });
-        let mittel: Vec<V3> = ebenen.iter().map(|e| texturen::mittel(&e.0)).collect();
+        let mittel: Vec<V3> = ebenen.iter().map(|e| texturen::mittel(&e.0[0])).collect();
         let felder = felder_anlegen(device, queue, ebenen);
         let puffer = |d: &[u8], usage| {
             let b = device.create_buffer(&wgpu::BufferDescriptor { label: Some("roehre-raum"), size: d.len() as u64, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -286,9 +299,6 @@ impl Raum {
                 drop(park);
                 let l = licht::zimmer(&netz, &mittel, &zimmer::quellen(bildformat), 96);
                 fach.lock().expect("Fach").innen = Some(halb_bytes(l.iter().flatten().flatten()));
-                drop((l, netz));
-                let t = texturen::erzeugen_fuer(&texturen::ALLE, FEIN);
-                fach.lock().expect("Fach").texturen = Some(t);
             })
             .ok();
 
@@ -356,43 +366,44 @@ impl Raum {
             licht_ab: None,
             licht_sofort: false,
             wandbild: Mutex::new(None),
+            fein: Fein::Offen,
         })
     }
 
-    /// Wartet, bis Licht und feine Texturen fertig gerechnet sind, und zeigt sie ohne
-    /// Überblenden (für Prüfbilder und Aufnahmen).
+    /// Das nächste Bild wartet auf Licht und feine Texturen und zeigt sie ohne Überblenden (für
+    /// Prüfbilder und Aufnahmen).
     pub fn warte_auf_licht(&mut self) {
+        self.licht_sofort = true;
+    }
+
+    fn faden_abwarten(&self) {
         if let Some(f) = self.faden.lock().expect("Faden").take() {
             let _ = f.join();
         }
-        self.licht_sofort = true;
     }
 
     /// Ersetzt das Bild im Rahmen an der Wand (RGBA8, sRGB, Zeile für Zeile), mittig
     /// quadratisch zugeschnitten.
     pub fn wandbild_setzen(&self, queue: &wgpu::Queue, rgba: &[u8], breite: u32, hoehe: u32) {
-        let daten = quadrat(rgba, breite, hoehe, FEIN);
+        let daten = stufen(quadrat(rgba, breite, hoehe, FEIN), true);
         self.wandbild_schreiben(queue, &daten);
         *self.wandbild.lock().expect("Wandbild") = Some(daten);
     }
 
-    fn wandbild_schreiben(&self, queue: &wgpu::Queue, daten: &[u8]) {
+    fn wandbild_schreiben(&self, queue: &wgpu::Queue, daten: &[Vec<u8>]) {
         let t = &self.felder.farben_textur;
-        let ebene = texturen::Material::Wandbild as u32;
-        if t.width() == FEIN {
-            ebene_schreiben(queue, t, ebene, daten, true);
-        } else {
-            ebene_schreiben(queue, t, ebene, &halbieren(daten, FEIN, true), true);
-        }
+        let ab = if t.width() == FEIN { 0 } else { 1 };
+        stufen_schreiben(queue, t, texturen::Material::Wandbild as u32, &daten[ab..]);
     }
 
     /// Übernimmt, was der Hintergrundfaden fertig hat.
     fn abholen(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, a: &Ansicht) {
-        let (innen, aussen, fein) = {
+        if self.licht_sofort {
+            self.faden_abwarten();
+        }
+        let (innen, aussen) = {
             let Ok(mut e) = self.ergebnis.try_lock() else { return };
-            // Sparsam bleibt bei den groben Texturen (46 statt 184 MB)
-            let fein = if a.stimmung.qualitaet >= Qualitaet::Mittel { e.texturen.take() } else { None };
-            (e.innen.take(), e.aussen.take(), fein)
+            (e.innen.take(), e.aussen.take())
         };
         if let Some(b) = innen {
             queue.write_buffer(&self.licht, 0, &b);
@@ -401,12 +412,47 @@ impl Raum {
         if let Some(b) = aussen {
             queue.write_buffer(&self.park_licht, 0, &b);
         }
-        if let Some(t) = fein {
-            self.felder = felder_anlegen(device, queue, t);
-            let bild = self.wandbild.lock().expect("Wandbild").take();
-            if let Some(d) = bild {
-                self.wandbild_schreiben(queue, &d);
-                *self.wandbild.lock().expect("Wandbild") = Some(d);
+        // Sparsam bleibt bei den groben Texturen (46 statt 184 MB)
+        if a.stimmung.qualitaet >= Qualitaet::Mittel && self.licht_ab.is_some() {
+            self.feine_texturen(device, queue);
+        }
+    }
+
+    fn feine_texturen(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if matches!(self.fein, Fein::Offen) {
+            let fach = self.ergebnis.clone();
+            let faden = std::thread::Builder::new().name("roehre-raum: Texturen".into()).spawn(move || {
+                let t = texturen::erzeugen_mit_stufen(&texturen::ALLE, FEIN, true);
+                fach.lock().expect("Fach").texturen = Some(t);
+            });
+            *self.faden.lock().expect("Faden") = faden.ok();
+            self.fein = Fein::InArbeit;
+        }
+        if matches!(self.fein, Fein::InArbeit) {
+            if self.licht_sofort {
+                self.faden_abwarten();
+            }
+            let fertig = self.ergebnis.try_lock().ok().and_then(|mut e| e.texturen.take());
+            let Some(t) = fertig else { return };
+            let zahl = t.len() as u32;
+            let (farben_textur, farben) = feld_leer(device, FEIN, zahl, wgpu::TextureFormat::Rgba8UnormSrgb);
+            let (eig_textur, eigenschaften) = feld_leer(device, FEIN, zahl, wgpu::TextureFormat::Rgba8Unorm);
+            let stapel = t.into_iter().enumerate().flat_map(|(i, (f, e))| [(i as u32, true, f), (i as u32, false, e)]).collect();
+            self.fein = Fein::Laedt(Texturfelder { farben_textur, farben, eigenschaften }, eig_textur, stapel);
+        }
+        if let Fein::Laedt(felder, eig_textur, stapel) = &mut self.fein {
+            // Eine Ebene sind 5,6 MB; alle zusammen brauchen bei 60 Bildern gut eine Sekunde.
+            let jetzt = if self.licht_sofort { stapel.len() } else { 1 };
+            for (ebene, farbe, daten) in stapel.drain(..jetzt.min(stapel.len())) {
+                stufen_schreiben(queue, if farbe { &felder.farben_textur } else { eig_textur }, ebene, &daten);
+            }
+            if stapel.is_empty() {
+                let Fein::Laedt(felder, ..) = std::mem::replace(&mut self.fein, Fein::Fertig) else { unreachable!() };
+                self.felder = felder;
+                let bild = self.wandbild.lock().expect("Wandbild");
+                if let Some(d) = bild.as_ref() {
+                    self.wandbild_schreiben(queue, d);
+                }
             }
         }
     }
@@ -796,10 +842,10 @@ impl Drop for Raum {
     }
 }
 
-fn felder_anlegen(device: &wgpu::Device, queue: &wgpu::Queue, ebenen: Vec<(Vec<u8>, Vec<u8>)>) -> Texturfelder {
+fn felder_anlegen(device: &wgpu::Device, queue: &wgpu::Queue, ebenen: Vec<(Stufen, Stufen)>) -> Texturfelder {
     let (farben, eig): (Vec<_>, Vec<_>) = ebenen.into_iter().unzip();
-    let (farben_textur, farben) = texturfeld(device, queue, &farben, wgpu::TextureFormat::Rgba8UnormSrgb, true);
-    let (_, eigenschaften) = texturfeld(device, queue, &eig, wgpu::TextureFormat::Rgba8Unorm, false);
+    let (farben_textur, farben) = texturfeld(device, queue, &farben, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let (_, eigenschaften) = texturfeld(device, queue, &eig, wgpu::TextureFormat::Rgba8Unorm);
     Texturfelder { farben_textur, farben, eigenschaften }
 }
 

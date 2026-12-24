@@ -17,6 +17,9 @@ struct Push {
     OutputSize: vec4<f32>,
     roehre_verstaerkung: f32,
     roehre_kurve: f32,
+    roehre_maske_px: f32,
+    roehre_maske_hell: f32,
+    roehre_maske_dunkel: f32,
 }
 
 struct VertexOutput {

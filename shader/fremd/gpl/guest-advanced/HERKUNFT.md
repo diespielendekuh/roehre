@@ -35,5 +35,9 @@ unverändert gelten.
 
 ## Änderungen
 
-Keine. Alle Dateien liegen im Originalzustand vor. `roehre` setzt nur Parameterwerte zur
+| Datei | Änderung (2026-12-24) | Grund |
+|---|---|---|
+| `shaders/guest/advanced/pre-shaders-afterglow.slang`, `shaders/guest/hd/pre-shaders-afterglow.slang`, `shaders/guest/fast/pre-shaders.slang` | Spalten der Matrizen `Profile4` und `Profile5` (Philips, Trinitron) so skaliert, dass Weiß auf D65 liegt; die Farborte der Leuchtstoffe sind unverändert | Weiß kam als (247, 259, 238) und (230, 261, 266) heraus: ein Grünstich und ein Blaustich über dem ganzen Bild. Den Weißpunkt regelt in roehre `leuchtstoff.farbtemperatur` |
+
+Sonst liegen alle Dateien im Originalzustand vor; `roehre` setzt nur Parameterwerte zur
 Laufzeit.

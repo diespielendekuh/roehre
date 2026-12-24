@@ -36,40 +36,74 @@ pub(crate) fn halbieren(daten: &[u8], g: u32, srgb: bool) -> Vec<u8> {
     aus
 }
 
-pub(crate) fn texturfeld(device: &wgpu::Device, queue: &wgpu::Queue, ebenen: &[Vec<u8>], format: wgpu::TextureFormat, srgb: bool) -> (wgpu::Texture, wgpu::TextureView) {
-    let g = ((ebenen[0].len() / 4) as f64).sqrt() as u32;
-    let stufen = 32 - g.leading_zeros();
+/// Eine Texturebene samt aller Mip-Stufen, fertig zum Hochladen.
+pub(crate) type Stufen = Vec<Vec<u8>>;
+
+/// Rechnet alle Mip-Stufen einer Ebene. Das ist der teure Teil (sRGB-richtig gemittelt) und
+/// gehört in einen Hintergrundfaden; `stufen_schreiben` kopiert nur noch.
+pub(crate) fn stufen(daten: Vec<u8>, srgb: bool) -> Stufen {
+    let mut g = ((daten.len() / 4) as f64).sqrt() as u32;
+    let mut aus = vec![daten];
+    while g > 1 {
+        aus.push(halbieren(aus.last().expect("eine Stufe"), g, srgb));
+        g /= 2;
+    }
+    aus
+}
+
+/// Leeres Texturfeld mit allen Mip-Stufen.
+pub(crate) fn feld_leer(device: &wgpu::Device, g: u32, ebenen: u32, format: wgpu::TextureFormat) -> (wgpu::Texture, wgpu::TextureView) {
     let t = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("roehre-raum: Materialien"),
-        size: wgpu::Extent3d { width: g, height: g, depth_or_array_layers: ebenen.len() as u32 },
-        mip_level_count: stufen,
+        size: wgpu::Extent3d { width: g, height: g, depth_or_array_layers: ebenen },
+        mip_level_count: 32 - g.leading_zeros(),
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
-    for (ebene, daten) in ebenen.iter().enumerate() {
-        ebene_schreiben(queue, &t, ebene as u32, daten, srgb);
-    }
     let sicht = t.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default() });
     (t, sicht)
 }
 
+pub(crate) fn texturfeld(device: &wgpu::Device, queue: &wgpu::Queue, ebenen: &[Stufen], format: wgpu::TextureFormat) -> (wgpu::Texture, wgpu::TextureView) {
+    let g = ((ebenen[0][0].len() / 4) as f64).sqrt() as u32;
+    let (t, sicht) = feld_leer(device, g, ebenen.len() as u32, format);
+    for (ebene, daten) in ebenen.iter().enumerate() {
+        stufen_schreiben(queue, &t, ebene as u32, daten);
+    }
+    (t, sicht)
+}
+
 /// Schreibt eine Ebene samt aller Mip-Stufen.
-pub(crate) fn ebene_schreiben(queue: &wgpu::Queue, t: &wgpu::Texture, ebene: u32, daten: &[u8], srgb: bool) {
-    let mut stufe = daten.to_vec();
-    let mut groesse = t.width();
-    for s in 0..t.mip_level_count() {
+pub(crate) fn stufen_schreiben(queue: &wgpu::Queue, t: &wgpu::Texture, ebene: u32, daten: &[Vec<u8>]) {
+    for (s, stufe) in daten.iter().enumerate() {
+        let g = (t.width() >> s).max(1);
         queue.write_texture(
-            wgpu::TexelCopyTextureInfo { texture: t, mip_level: s, origin: wgpu::Origin3d { x: 0, y: 0, z: ebene }, aspect: wgpu::TextureAspect::All },
-            &stufe,
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * groesse), rows_per_image: None },
-            wgpu::Extent3d { width: groesse, height: groesse, depth_or_array_layers: 1 },
+            wgpu::TexelCopyTextureInfo { texture: t, mip_level: s as u32, origin: wgpu::Origin3d { x: 0, y: 0, z: ebene }, aspect: wgpu::TextureAspect::All },
+            stufe,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * g), rows_per_image: None },
+            wgpu::Extent3d { width: g, height: g, depth_or_array_layers: 1 },
         );
-        if groesse > 1 {
-            stufe = halbieren(&stufe, groesse, srgb);
-            groesse /= 2;
+    }
+}
+
+/// Stellt den laufenden Faden hinter die Fäden des Spiels zurück. Das vorberechnete Licht
+/// belegt sonst sekundenlang fast alle Kerne, während das Spiel gerade startet.
+pub(crate) fn nachrangig() {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentThread() -> *mut core::ffi::c_void;
+            fn SetThreadPriority(faden: *mut core::ffi::c_void, stufe: i32) -> i32;
+        }
+        const THREAD_PRIORITY_BELOW_NORMAL: i32 = -1;
+        // SAFETY: GetCurrentThread liefert ein Pseudohandle, das immer gilt; ein Fehlschlag
+        // ändert nur die Rangfolge und darf unbeachtet bleiben.
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         }
     }
 }

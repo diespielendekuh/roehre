@@ -514,3 +514,40 @@ pub fn messen(shader: &Path, pfad: &Path, bilder: usize, nur_1080p: bool, nur_ra
     println!("{md}");
     Ok(())
 }
+
+/// Stockt der Raum in den ersten Sekunden? Zeichnet ihn im 60-Hz-Takt wie ein Spiel und nennt
+/// die längsten Bilder (Zeit im Prozessor bis zum Abschicken; dort hinge das Spiel).
+pub fn stocken(shader: &Path, sekunden: f32) -> Ergebnis {
+    let gpu = Gpu::neu();
+    let e = Einstellungen::voreinstellung("scart-rgb")?;
+    let mut r = Roehre::neu(&gpu.device, &gpu.queue, shader, e.clone(), crate::gpu::ZIELFORMAT)?;
+    let flaeche = FlaechenZiel::neu(&gpu.device, 1440, 1080);
+    let (t, ein) = eingang(&gpu);
+    let g = (1920, 1080);
+    let ziel = gpu.ziel(g.0, g.1);
+    let ansicht = ziel.create_view(&Default::default());
+    let start = std::time::Instant::now();
+    let mut raum = Raum::neu_szene(&gpu.device, &gpu.queue, shader, crate::gpu::ZIELFORMAT, 4.0 / 3.0, Konsole::Keine, Szenenart::Herbst)?;
+    println!("Aufbau {:.0} ms ({})", start.elapsed().as_secs_f64() * 1000.0, gpu.adapter_name);
+    let start = std::time::Instant::now();
+    let mut bilder: Vec<(f64, f64)> = Vec::new();
+    while start.elapsed().as_secs_f32() < sekunden {
+        let a = std::time::Instant::now();
+        let zeit = start.elapsed().as_secs_f32();
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        let werte = r.zeichne_flaeche(&mut enc, &t, &ein, &flaeche)?;
+        raum.zeichne(&gpu.device, &gpu.queue, &mut enc, &ansicht, g, &flaeche, &werte, &Ansicht::aus_einstellungen(&e, zeit, 16.0 / 9.0));
+        let nr = gpu.queue.submit([enc.finish()]);
+        gpu.device.poll(wgpu::PollType::Wait { submission_index: Some(nr), timeout: None })?;
+        let ms = a.elapsed().as_secs_f64() * 1000.0;
+        bilder.push((ms, zeit as f64));
+        std::thread::sleep(std::time::Duration::from_secs_f64((1.0 / 60.0 - ms / 1000.0).max(0.0)));
+    }
+    let anzahl = bilder.len();
+    bilder.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("{anzahl} Bilder, Median {:.1} ms", bilder[anzahl / 2].0);
+    for (ms, zeit) in bilder.iter().take(8) {
+        println!("  {ms:6.1} ms bei {zeit:.2} s");
+    }
+    Ok(())
+}

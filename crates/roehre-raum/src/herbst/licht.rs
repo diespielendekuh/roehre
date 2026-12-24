@@ -171,11 +171,14 @@ fn parallel<T: Send + Clone + Default>(n: usize, f: impl Fn(usize) -> T + Sync) 
     let teile: Vec<std::sync::Mutex<&mut [T]>> = aus.chunks_mut(stueck).map(std::sync::Mutex::new).collect();
     std::thread::scope(|s| {
         for _ in 0..kerne.min(teile.len().max(1)) {
-            s.spawn(|| loop {
-                let i = zaehler.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(teil) = teile.get(i) else { break };
-                for (k, z) in teil.lock().expect("nur ein Faden je Stück").iter_mut().enumerate() {
-                    *z = f(i * stueck + k);
+            s.spawn(|| {
+                crate::gpu::nachrangig();
+                loop {
+                    let i = zaehler.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(teil) = teile.get(i) else { break };
+                    for (k, z) in teil.lock().expect("nur ein Faden je Stück").iter_mut().enumerate() {
+                        *z = f(i * stueck + k);
+                    }
                 }
             });
         }

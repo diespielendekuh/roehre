@@ -130,11 +130,10 @@ impl Raum {
     pub fn neu_mit(device: &wgpu::Device, queue: &wgpu::Queue, shader_ordner: &std::path::Path, format: wgpu::TextureFormat, bildformat: f32, konsole: szene::Konsole) -> std::io::Result<Self> {
         let bildformat = bildformat.clamp(1.0, 2.4);
         // Materialien
-        let ebenen = texturen::erzeugen_fuer(&texturen::ALLE[..texturen::ANZAHL_KLASSISCH as usize], texturen::GROESSE);
-        let farben: Vec<Vec<u8>> = ebenen.iter().map(|e| e.0.clone()).collect();
-        let eig: Vec<Vec<u8>> = ebenen.into_iter().map(|e| e.1).collect();
-        let (farben_textur, farben) = texturfeld(device, queue, &farben, wgpu::TextureFormat::Rgba8UnormSrgb, true);
-        let (_, eigenschaften) = texturfeld(device, queue, &eig, wgpu::TextureFormat::Rgba8Unorm, false);
+        let ebenen = texturen::erzeugen_mit_stufen(&texturen::ALLE[..texturen::ANZAHL_KLASSISCH as usize], texturen::GROESSE, false);
+        let (farben, eig): (Vec<_>, Vec<_>) = ebenen.into_iter().unzip();
+        let (farben_textur, farben) = texturfeld(device, queue, &farben, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let (_, eigenschaften) = texturfeld(device, queue, &eig, wgpu::TextureFormat::Rgba8Unorm);
 
         // Geometrie
         let netz = szene::bauen_mit(bildformat, konsole);
@@ -394,7 +393,7 @@ impl Raum {
                 daten.push(255);
             }
         }
-        ebene_schreiben(queue, &self.farben_textur, texturen::Material::Wandbild as u32, &daten, true);
+        stufen_schreiben(queue, &self.farben_textur, texturen::Material::Wandbild as u32, &stufen(daten, true));
     }
 
     /// Zahl der Dreiecke der Szene.

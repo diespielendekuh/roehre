@@ -142,18 +142,20 @@ mat3(
  0.191677,  0.086564,  0.958385
 );
 
-const mat3 Profile4 = 
+// roehre, 2026-12-24: columns scaled so that white is D65 (it was tinted); chromaticities unchanged
+const mat3 Profile4 =
 mat3(
- 0.392258,  0.209410,  0.016061,
- 0.351135,  0.725680,  0.093636,
- 0.166603,  0.064910,  0.850324
+  0.418718,  0.223536,  0.017144,
+  0.339459,  0.701549,  0.090522,
+  0.192283,  0.074915,  0.981393
 );
 
-const mat3 Profile5 = 
+// roehre, 2026-12-24: columns scaled so that white is D65 (it was tinted); chromaticities unchanged
+const mat3 Profile5 =
 mat3(
- 0.377923,  0.195679,  0.010514,
- 0.317366,  0.722319,  0.097826,
- 0.207738,  0.082002,  1.076960
+  0.458682,  0.237494,  0.012761,
+  0.302131,  0.687645,  0.093130,
+  0.189646,  0.074861,  0.983169
 );
 
 const mat3 ToSRGB = 

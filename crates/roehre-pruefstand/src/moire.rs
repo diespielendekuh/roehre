@@ -85,6 +85,64 @@ pub fn profile(bild: &image::RgbaImage, x: u32, y: u32, b: u32, h: u32) -> (Vec<
     (zeilen, spalten)
 }
 
+/// Schlieren in einer glatten Fläche: Zeilen und Maske werden weggemittelt; was dann noch
+/// gegenüber der weiteren Umgebung schwankt, sieht man als Flecken oder Wellen. Die Mittelwerte
+/// ganzer Zeilen und Spalten (`profile`) übersehen das, weil die Wölbung die Wellen verbiegt.
+/// Liefert die Spannweite in Prozent der mittleren Helligkeit (innere 60 % der Fläche).
+pub fn schlieren(bild: &image::RgbaImage, x: u32, y: u32, breite: u32, hoehe: u32) -> f64 {
+    let (b, h) = (breite as usize, hoehe as usize);
+    let mut hell = Vec::with_capacity(b * h);
+    for j in 0..hoehe {
+        for i in 0..breite {
+            let p = bild.get_pixel(x + i, y + j).0;
+            let l = |k: usize| (p[k] as f64 / 255.0).powf(2.2);
+            hell.push(0.2126 * l(0) + 0.7152 * l(1) + 0.0722 * l(2));
+        }
+    }
+    let w = (h / 60).max(4);
+    let nah = weich(&hell, b, h, w);
+    let fern = weich(&nah, b, h, 5 * w);
+    let (mut kleinst, mut groesst, mut summe, mut zahl) = (f64::MAX, f64::MIN, 0.0, 0.0);
+    for j in h / 5..h * 4 / 5 {
+        for i in b / 5..b * 4 / 5 {
+            let d = nah[j * b + i] - fern[j * b + i];
+            kleinst = kleinst.min(d);
+            groesst = groesst.max(d);
+            summe += nah[j * b + i];
+            zahl += 1.0;
+        }
+    }
+    100.0 * (groesst - kleinst) / (summe / zahl)
+}
+
+/// Dreifaches Flächenmittel der Kantenlänge `w` (nahe an einer Gaußkurve).
+fn weich(d: &[f64], b: usize, h: usize, w: usize) -> Vec<f64> {
+    let mut aus = d.to_vec();
+    for _ in 0..3 {
+        for (laenge, reihen, schritt, sprung) in [(b, h, 1, b), (h, b, b, 1)] {
+            let quelle = aus.clone();
+            for r in 0..reihen {
+                let an = |i: usize| quelle[r * sprung + i * schritt];
+                let r_w = w / 2;
+                let mut summe: f64 = (0..=r_w.min(laenge - 1)).map(an).sum();
+                let mut zahl = (r_w.min(laenge - 1) + 1) as f64;
+                for i in 0..laenge {
+                    aus[r * sprung + i * schritt] = summe / zahl;
+                    if i + r_w + 1 < laenge {
+                        summe += an(i + r_w + 1);
+                        zahl += 1.0;
+                    }
+                    if i >= r_w {
+                        summe -= an(i - r_w);
+                        zahl -= 1.0;
+                    }
+                }
+            }
+        }
+    }
+    aus
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
