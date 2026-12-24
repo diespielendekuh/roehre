@@ -31,6 +31,8 @@ Neue Einträge **oben**. Je Eintrag: Datum, wer (Projekt bzw. KI), was, warum, w
   Szenen- und Konsolenwechsel im laufenden Betrieb.
 - **C-API:** Auch der erste Raum entsteht jetzt im Hintergrund, bis dahin erscheint das flache
   Röhrenbild (erstes Bild 540 → 1,8 ms). `roehre_austausch_warten` wartet auf ihn.
+- **Berichtigt am selben Tag:** Die Einbauanleitung nannte zuerst `raum.konsole = n64` als
+  Vorwahl. Das war falsch, die Konsole bleibt aus und ausgeblendet.
 - Ungeprüft: im Spiel, auf schwächeren Grafikkarten, auf einem HDR-Bildschirm. Der Vulkan-Weg der
   C-API lief nach dieser Änderung nicht, nur D3D12.
 

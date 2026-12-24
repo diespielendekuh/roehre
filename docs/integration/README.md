@@ -32,7 +32,9 @@ Für jedes Spiel, das schon einen älteren Stand eingebaut hat:
    - Ein Knopf „Zurücksetzen“ je Gruppe (`standard` aus dem Katalog).
 4. **Zeit:** `roehre_austausch_zeichnen` eine fortlaufende Zeit in Sekunden geben (oder −1). Sie
    treibt Wind, Tageszeit und Wetter; springt sie zurück, springt auch die Tageszeit.
-5. **Konsole:** `raum.konsole = "n64"` bei Spielen dieser Konsole vorwählen, sie bleibt wählbar.
+5. **Konsole:** `raum.konsole` bleibt auf `keine` und wird im Menü **nicht** gezeigt. Der
+   nachgebaute Nintendo 64 gefiel dem Anwender nicht (2026-11-10). Neue Gegenstände im Raum
+   werden erst Standard, wenn der Anwender sie als Bild freigegeben hat.
 6. **Beim ersten Einschalten** entsteht der Raum im Hintergrund, etwa eine halbe Sekunde lang
    erscheint das flache Röhrenbild. Wer das beim Start nicht zeigen will, zeichnet im
    Ladebildschirm einmal im Raum-Modus und ruft `roehre_austausch_warten` auf.
